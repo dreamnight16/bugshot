@@ -5,16 +5,21 @@
 #include "core/geometry.h"
 #include "infra/session_store.h"
 #include "ui/capture_overlay.h"
+#include "ui/main_window.h"
 #ifdef Q_OS_WIN
 #include "platform/win/screen_capture.h"
 #endif
 
+#include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLineF>
 #include <QPainter>
+#include <QPushButton>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUndoStack>
 #include <QtTest/QtTest>
@@ -47,6 +52,7 @@ private slots:
     void bundleWritesAllArtifacts();
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
+    void mainWindowSavesDemoSession();
 };
 
 void BugshotTests::geometryMapsDipsToPixels()
@@ -320,6 +326,42 @@ void BugshotTests::regionOverlayCropsPhysicalPixels()
     QCOMPARE(arguments.at(1).toRect(), QRect(200, 200, 400, 400));
     QCOMPARE(selected.pixelColor(0, 0), QColor(QStringLiteral("#F6EEDB")));
     QCOMPARE(selected.pixelColor(399, 399), QColor(QStringLiteral("#F6EEDB")));
+}
+
+void BugshotTests::mainWindowSavesDemoSession()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString root = infra::sessionsRoot();
+    QDir(root).removeRecursively();
+
+    MainWindow window;
+    window.loadDemoDocument();
+
+    QPushButton *save = nullptr;
+    const auto buttons = window.findChildren<QPushButton *>();
+    for (QPushButton *button : buttons) {
+        if (button->text() == QStringLiteral("SAVE")) {
+            save = button;
+            break;
+        }
+    }
+    QVERIFY(save != nullptr);
+    save->click();
+
+    QDir sessions(root);
+    const QStringList names = sessions.entryList(QDir::Dirs | QDir::NoDotAndDotDot,
+                                                 QDir::Name | QDir::Reversed);
+    QVERIFY2(!names.isEmpty(), qPrintable(root));
+    const QString directory = sessions.filePath(names.first());
+
+    Document loaded;
+    QString source;
+    QString error;
+    QVERIFY2(infra::loadSession(directory, &loaded, &source, &error), qPrintable(error));
+    QCOMPARE(loaded.image().size(), QSize(1280, 800));
+    QCOMPARE(loaded.annotationCount(), 5);
+    QCOMPARE(source, QStringLiteral("Demo · Orbit support console"));
+    QDir(root).removeRecursively();
 }
 
 QTEST_MAIN(BugshotTests)

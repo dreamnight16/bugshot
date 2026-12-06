@@ -1,7 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
-add_executable(bugshot_tests test_bugshot.cpp ../src/ui/capture_overlay.cpp)
-target_link_libraries(bugshot_tests PRIVATE bugshot_core Qt6::Test)
+add_executable(bugshot_tests test_bugshot.cpp)
+target_link_libraries(bugshot_tests PRIVATE bugshot_ui Qt6::Test)
 if(MSVC)
     target_compile_options(bugshot_tests PRIVATE /W4 /permissive-)
 else()

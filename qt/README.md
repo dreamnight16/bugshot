@@ -50,7 +50,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 
 ## Tests
 
-The Qt Test executable contains 13 cases; `ctest` runs it once with the offscreen platform plugin: coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, and physical-pixel region cropping. The desktop test skips when no display is available; it passed on the development machine.
+The Qt Test executable contains 14 cases; `ctest` runs it once with the offscreen platform plugin: coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, and saving a demo session from the main window. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager.
 
 ## Known limits
 

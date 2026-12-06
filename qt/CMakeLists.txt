@@ -33,15 +33,19 @@ else()
     target_compile_options(bugshot_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-qt_add_executable(bugshot_qt WIN32
-    src/main.cpp
+add_library(bugshot_ui STATIC
     src/ui/main_window.cpp
     src/ui/canvas_widget.cpp
     src/ui/capture_overlay.cpp
     src/ui/icons.cpp
+)
+target_link_libraries(bugshot_ui PUBLIC bugshot_core)
+
+qt_add_executable(bugshot_qt WIN32
+    src/main.cpp
     resources/resources.qrc
 )
-target_link_libraries(bugshot_qt PRIVATE bugshot_core)
+target_link_libraries(bugshot_qt PRIVATE bugshot_ui)
 if(WIN32)
     target_link_libraries(bugshot_qt PRIVATE user32 gdi32 shell32)
 endif()
