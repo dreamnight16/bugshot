@@ -26,6 +26,33 @@
 - **システムトレイ** — トレイに置いて実行を続ける
 - **更新** — GitHub Releases から更新を確認
 
+以上は Electron 版（v1.1.x）の機能で、現在の安定版です。
+
+## ネイティブ Qt プレビュー
+
+`qt/` は C++20 / Qt 6 によるデスクトップ版の書き直しです。現在は動作する縦切りスライスであり、Electron 版の置き換えではありません。Electron 版は安定版として残し、Qt 版でネイティブのキャプチャと編集を進めています。
+
+![Bugshot Qt メインウィンドウ](qt/docs/qt-main.png)
+
+実装済み：カーソルがあるディスプレイのキャプチャ、任意のディスプレイでの範囲ドラッグ選択、矢印・矩形・フリーハンド・番号付きピン・不透明マスク、元に戻す/やり直し、セッションの保存と最新セッションの再開、PNG + Markdown + JSON の書き出し、DNDL インターフェース。
+
+未実装：ウィンドウキャプチャ、UI Automation による要素取得、MCP サーバー、トレイ、自動更新、ズーム/パン、インストーラ。Qt 版の UI は現時点では英語のみです。
+
+### ビルド（Windows、MSYS2 UCRT64）
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
+export PATH="$MSYSTEM_PREFIX/bin:$PATH"
+cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")"
+cmake --build qt/build --parallel
+ctest --test-dir qt/build --output-on-failure
+```
+
+`--demo` は合成キャプチャを読み込み、`--screenshot <path>` はウィンドウ画像を書き出して終了します。テストは座標変換、元に戻す/やり直し、不透明マスク、セッション検証、書き出し成果物、実デスクトップのキャプチャ、物理ピクセルでの範囲切り出しを対象に 13 件です。ヘッドレス環境では offscreen プラグインを使います。
+
+既知の制限：異なる DPI が混在するマルチディスプレイ実機は未検証です。GDI キャプチャは保護されたコンテンツやハードウェア アクセラレーションされたコンテンツで黒い画像を返す場合があります。範囲選択のオーバーレイは通常のトップレベル ウィンドウで、排他的全画面アプリを覆えない場合があります。
+
 ## クイックスタート
 
 ### ダウンロード

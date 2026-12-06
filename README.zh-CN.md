@@ -26,6 +26,33 @@
 - **系统托盘** — 放在托盘中继续运行
 - **更新** — 从 GitHub Releases 检查新版本
 
+以上为 Electron 版（v1.1.x）的功能，也是当前稳定发布版本。
+
+## 原生 Qt 预览版
+
+`qt/` 是 C++20 / Qt 6 的桌面重写，目前是可用但未完成的重构切片，不替代 Electron 稳定版。Electron 版继续作为稳定发布，Qt 版逐步完善原生捕获与编辑路径。
+
+![Bugshot Qt 主界面](qt/docs/qt-main.png)
+
+已实现：捕获光标所在显示器；在任意显示器上拖拽选区；箭头、矩形、自由画笔、编号标注点、不透明脱敏块；撤销/重做；保存会话、打开最近会话；导出 PNG + Markdown + JSON；DNDL 界面。
+
+尚未实现：窗口捕获、UIA 元素读取、MCP 服务、托盘、自动更新、缩放/平移、安装包。Qt 界面目前只有英文。
+
+### 构建（Windows，MSYS2 UCRT64）
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
+export PATH="$MSYSTEM_PREFIX/bin:$PATH"
+cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")"
+cmake --build qt/build --parallel
+ctest --test-dir qt/build --output-on-failure
+```
+
+`--demo` 加载合成截图；`--screenshot <path>` 写出窗口截图后退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获和物理像素选区裁剪。无显示环境使用 offscreen 平台插件。
+
+已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用。
+
 ## 快速开始
 
 ### 下载安装

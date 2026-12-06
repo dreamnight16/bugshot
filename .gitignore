@@ -3,6 +3,7 @@ out/
 dist/
 dist-electron/
 release/
+qt/build/
 *.log
 .env
 .env.local

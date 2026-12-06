@@ -26,6 +26,33 @@ A plain screenshot often loses the coordinates and context needed to reproduce a
 - **System tray** — Keep BugShot running from the tray
 - **Auto-update** — Check GitHub Releases for updates
 
+These are the features of the Electron edition (v1.1.x), the current stable release.
+
+## Native Qt preview
+
+`qt/` is a C++20 / Qt 6 rewrite of the desktop app. It is a working vertical slice, not a replacement for the Electron release: the Electron edition stays the stable build while the Qt tree grows its native capture and editing path.
+
+![Bugshot Qt main window](qt/docs/qt-main.png)
+
+Implemented: capture the display under the cursor; drag a region on any connected display; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; DNDL interface.
+
+Not implemented yet: window capture, UI Automation lookup, MCP server, tray, auto-update, zoom/pan, and an installer. The Qt interface is English-only for now.
+
+### Build (Windows, MSYS2 UCRT64)
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
+export PATH="$MSYSTEM_PREFIX/bin:$PATH"
+cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")"
+cmake --build qt/build --parallel
+ctest --test-dir qt/build --output-on-failure
+```
+
+`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, and physical-pixel region cropping. Headless runs use the offscreen platform plugin.
+
+Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps.
+
 ## Quick Start
 
 ### Download
