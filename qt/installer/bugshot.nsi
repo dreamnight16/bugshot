@@ -4,6 +4,7 @@
 
 Unicode true
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
 
 !ifndef PACKAGE_DIR
   !error "PACKAGE_DIR is not defined"
@@ -52,12 +53,38 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (c) 2025 DreamNight"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; tasklist is the only process check available without shipping a plugin. The
+; image name is ASCII, so the OEM code page of its output does not matter.
+; A default uninstall.exe copies itself to %TEMP% before un.onInit runs, and
+; the original process exits before this check, so a caller can see 0 even
+; when the copied process aborts. The _?= form runs it in place and propagates 2.
+!macro CheckRunning UN
+Function ${UN}CheckRunning
+  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | findstr /I /C:"${APP_EXE}"'
+  Pop $0
+  Pop $1
+  ${If} $0 == 0
+    ${If} ${Silent}
+      SetErrorLevel 2
+    ${Else}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${APP_NAME} is running. Close it before installing or uninstalling."
+    ${EndIf}
+    Quit
+  ${EndIf}
+FunctionEnd
+!macroend
+
+!insertmacro CheckRunning ""
+!insertmacro CheckRunning "un."
+
 Function .onInit
   SetShellVarContext current
+  Call CheckRunning
 FunctionEnd
 
 Function un.onInit
   SetShellVarContext current
+  Call un.CheckRunning
 FunctionEnd
 
 Section "Bugshot" SecInstall
