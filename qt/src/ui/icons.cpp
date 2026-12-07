@@ -22,6 +22,39 @@ void drawArrowHead(QPainter &painter, const QPointF &tip, const QPointF &from)
                                         std::sin(angle + 0.6) * size));
 }
 
+// The tray and taskbar sit on dark Windows surfaces, so the app mark is a filled
+// ink tile with a cream capture glyph rather than a black outline on transparency.
+QPixmap applicationPixmap(int size)
+{
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.scale(size / 24.0, size / 24.0);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(dndl::ink());
+    painter.drawRoundedRect(QRectF(0.75, 0.75, 22.5, 22.5), 5.0, 5.0);
+
+    QPen pen(dndl::onPrimary(), qMax(2.0, 36.0 / size), Qt::SolidLine,
+             Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawLine(QPointF(4, 8), QPointF(4, 4));
+    painter.drawLine(QPointF(4, 4), QPointF(8, 4));
+    painter.drawLine(QPointF(16, 4), QPointF(20, 4));
+    painter.drawLine(QPointF(20, 4), QPointF(20, 8));
+    painter.drawLine(QPointF(20, 16), QPointF(20, 20));
+    painter.drawLine(QPointF(20, 20), QPointF(16, 20));
+    painter.drawLine(QPointF(8, 20), QPointF(4, 20));
+    painter.drawLine(QPointF(4, 20), QPointF(4, 16));
+    if (size >= 24)
+        painter.drawRect(QRectF(8, 8, 8, 8));
+
+    return pixmap;
+}
+
 } // namespace
 
 QIcon toolIcon(const QString &name, const QColor &color)
@@ -125,6 +158,17 @@ QIcon toolIcon(const QString &name, const QColor &color)
     }
 
     return QIcon(pixmap);
+}
+
+QIcon applicationIcon()
+{
+    static const QIcon icon = [] {
+        QIcon result;
+        for (const int size : {16, 24, 32, 48, 64, 128, 256})
+            result.addPixmap(applicationPixmap(size));
+        return result;
+    }();
+    return icon;
 }
 
 } // namespace bugshot::ui

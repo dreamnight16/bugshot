@@ -9,17 +9,22 @@
 
 #include "infra/session_store.h"
 #include "ui/dndl_style.h"
+#include "ui/icons.h"
 #include "ui/main_window.h"
 
 #include <QApplication>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QStyleFactory>
 #include <QTimer>
 
@@ -32,6 +37,32 @@
 #define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ((DPI_AWARENESS_CONTEXT)-4)
 #endif
 #endif
+
+namespace {
+
+QString instanceServerName()
+{
+    const QString location = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QByteArray digest = QCryptographicHash::hash(location.toUtf8(), QCryptographicHash::Sha256);
+    return QStringLiteral("bugshot-qt-") + QString::fromLatin1(digest.toHex().left(16));
+}
+
+bool notifyRunningInstance(const QString &name)
+{
+    QLocalSocket socket;
+    socket.connectToServer(name);
+    if (!socket.waitForConnected(500))
+        return false;
+    socket.write("show\n");
+    socket.flush();
+    socket.waitForBytesWritten(500);
+    socket.disconnectFromServer();
+    if (socket.state() != QLocalSocket::UnconnectedState)
+        socket.waitForDisconnected(500);
+    return true;
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -66,12 +97,57 @@ int main(int argc, char *argv[])
         QStringLiteral("size"),
         QStringLiteral("Set the window size for UI review, for example 1280x820."),
         QStringLiteral("WxH"));
+    QCommandLineOption noTrayOption(
+        QStringLiteral("no-tray"),
+        QStringLiteral("Do not create a system tray icon; closing the window exits."));
     parser.addOption(demoOption);
     parser.addOption(screenshotOption);
     parser.addOption(sizeOption);
+    parser.addOption(noTrayOption);
     parser.process(application);
 
-    bugshot::MainWindow window;
+    QApplication::setWindowIcon(bugshot::ui::applicationIcon());
+
+    const bool screenshot = parser.isSet(screenshotOption);
+    const bool trayEnabled = !screenshot && !parser.isSet(noTrayOption);
+    const QString instanceName = instanceServerName();
+    // The screenshot path must be independent: a running desktop instance must not
+    // swallow a headless render or keep the render alive through its tray.
+    if (trayEnabled && notifyRunningInstance(instanceName))
+        return 0;
+
+    bugshot::MainWindow window(nullptr, trayEnabled);
+    QObject::connect(&window, &bugshot::MainWindow::quitRequested, &application,
+                     [] { QApplication::quit(); });
+
+    QLocalServer instanceServer;
+    if (trayEnabled) {
+        QLocalServer::removeServer(instanceName);
+        if (instanceServer.listen(instanceName)) {
+            QObject::connect(&instanceServer, &QLocalServer::newConnection, &window,
+                             [&instanceServer, &window] {
+                while (QLocalSocket *socket = instanceServer.nextPendingConnection()) {
+                    socket->setReadBufferSize(64);
+                    QObject::connect(socket, &QLocalSocket::readyRead, socket,
+                                     [socket, &window] {
+                        const QByteArray data = socket->readAll();
+                        if (!data.contains('\n') && data.size() < 64)
+                            return;
+                        if (data.trimmed() == "show")
+                            window.showFromTray();
+                        socket->disconnectFromServer();
+                    });
+                    QObject::connect(socket, &QLocalSocket::disconnected,
+                                     socket, &QLocalSocket::deleteLater);
+                }
+            });
+        } else if (notifyRunningInstance(instanceName)) {
+            return 0;
+        } else {
+            qWarning("Could not listen for a second instance; starting without it.");
+        }
+    }
+
     if (parser.isSet(sizeOption)) {
         static const QRegularExpression sizePattern(
             QStringLiteral("^(\\d{3,5})x(\\d{3,5})$"), QRegularExpression::CaseInsensitiveOption);
@@ -87,7 +163,7 @@ int main(int argc, char *argv[])
         window.loadDemoDocument();
     window.show();
 
-    if (parser.isSet(screenshotOption)) {
+    if (screenshot) {
         const QString path = parser.value(screenshotOption);
         QTimer::singleShot(1200, &window, [&window, path] {
             const QFileInfo info(path);

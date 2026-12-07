@@ -36,13 +36,15 @@
 
 *Release 构建，逻辑窗口 1440x900，显示缩放 125%，PNG 实际为 1800x1125。*
 
-已实现：捕获光标所在显示器；在任意显示器上拖拽选区；从 WINDOW 菜单捕获可见的顶层窗口；箭头、矩形、自由画笔、编号标注点、不透明脱敏块；撤销/重做；保存会话、打开最近会话；导出 PNG + Markdown + JSON；读取前台窗口的 UIA 元素树并写入会话与 Markdown 报告；由 token 角色构建的 DNDL 2.0 界面。
+已实现：捕获光标所在显示器；在任意显示器上拖拽选区；从 WINDOW 菜单捕获可见的顶层窗口；箭头、矩形、自由画笔、编号标注点、不透明脱敏块；撤销/重做；保存会话、打开最近会话；导出 PNG + Markdown + JSON；读取前台窗口的 UIA 元素树并写入会话与 Markdown 报告；由 token 角色构建的 DNDL 2.0 界面；系统托盘菜单（显示/隐藏、捕获、区域、退出）；托盘可用时关闭窗口只隐藏；再次启动时恢复已有窗口。
 
 Qt 外壳按 DNDL 2.0 的对象链组织：选中的标注工具决定画布画什么，选中的标注对象驱动检查器的四个分区，命令、历史与会话组作用于同一份文档。62px 命令栏、84px 工具轨、画布和 320px 检查器是各自独立的对象面，不是通用仪表盘。逐区对象表在 `qt/README.md`。颜色、字体、间距和圆角在配置阶段从 `dreamnight-design/dist/qt/dndl_tokens.h` 读取；合成演示图保留字面像素，因为它代表被捕获的内容，而不是界面外观。
 
 Qt 版还会构建 `bugshot_mcp`：基于 stdin/stdout 的只读 MCP 服务，使用 JSON-RPC 2.0，不由 GUI 启动，也不监听端口。`list_sessions` 返回会话元数据，`read_session` 校验清单与图片路径并报告字节数和 SHA-256，`read_annotations` 返回注释。未知工具、绝对路径、包含 `..` 的路径、符号链接和 junction 都会被拒绝；stdout 只输出协议消息，stderr 只输出启动行。单条消息上限 1 MiB，请求串行处理。运行 `qt/build/bugshot_mcp.exe --sessions-dir <目录>`；省略参数时使用 Qt 版的会话目录。服务不提供截图、写入或导出工具。
 
-尚未实现：托盘、自动更新、缩放/平移。Qt 界面目前只有英文。
+Qt 版在 Windows 上创建系统托盘图标，菜单包含显示/隐藏、捕获、区域和退出。托盘可用时，关闭窗口只隐藏；退出会关闭窗口并结束进程。再次启动时，如果同一用户的本地实例名已经存在，新进程会向运行中的窗口发送 `show`，然后以退出码 0 结束。`--no-tray` 关闭托盘和单实例握手，关闭窗口即退出；`--screenshot` 同样不创建托盘。平台报告没有系统托盘时，关闭走普通退出路径。真实运行确认了 `WM_CLOSE` 后进程仍存活且窗口隐藏，以及第二次 `--demo` 启动退出码 0、原窗口恢复可见。仓库未附带托盘截图。真实运行中打开托盘菜单，通过 UI Automation 读取到显示/隐藏、捕获、区域和退出四项，并触发退出使进程结束；QtTest 覆盖菜单动作和关闭策略。真实鼠标点击菜单项未自动化。
+
+尚未实现：自动更新、缩放/平移。Qt 界面目前只有英文。
 
 ### 构建（Windows，MSYS2 UCRT64）
 
@@ -56,13 +58,13 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-在已把 MSYS2 前缀加入 `PATH` 的 shell 中运行 `qt/scripts/package-windows.ps1`，可生成便携目录与 zip（含 Qt DLL、插件以及 MinGW/ICU 运行库闭包）。脚本输出 `qt/dist/Bugshot/` 与 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已验证的包含 44 个文件，解压后 87,587,579 字节，zip 为 35,939,383 字节。将包解压后仅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 启动，`--demo --screenshot` 退出码 0，生成 1800x1125 PNG（125% 缩放下 1440x900 逻辑尺寸）。
+在已把 MSYS2 前缀加入 `PATH` 的 shell 中运行 `qt/scripts/package-windows.ps1`，可生成便携目录与 zip（含 Qt DLL、插件以及 MinGW/ICU 运行库闭包）。脚本输出 `qt/dist/Bugshot/` 与 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已验证的包含 119 个文件，解压后 88,179,048 字节，zip 为 35,947,407 字节。将包解压后仅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 启动，`--demo --screenshot` 退出码 0，生成 1800x1125 PNG（125% 缩放下 1440x900 逻辑尺寸）。
 
-Qt 版还可用 `qt/installer/package-installer.ps1` 构建按用户安装的 Windows 安装包。脚本把便携文件与 Qt、MinGW、ICU、字体许可证一起暂存，再调用 NSIS 生成 `qt/dist/Bugshot-0.1.0-win64-setup.exe`；`makensis` 需在 `PATH` 中，或用 `-Makensis` 指定。已验证的安装包为 24,759,869 字节，安装 120 个文件（88,212,150 字节）到 `%LOCALAPPDATA%\Programs\Bugshot`，创建开始菜单文件夹与卸载注册表项。静默安装退出码 0；安装后的程序生成与上文相同的 1800x1125 PNG；静默卸载退出码 0，安装目录、开始菜单文件夹和卸载注册表项均被移除。程序运行时静默安装退出码 2，已有安装保持不变。静默卸载也会被拒绝，但 NSIS 默认启动器会把自己复制到 `%TEMP%`，即使没有删除任何文件也可能返回 0；请先关闭程序，或用 `uninstall.exe /S _?=$INSTDIR` 取得退出码 2（该就地模式会留下 `uninstall.exe`）。`%APPDATA%\DreamNight\Bugshot` 中的会话数据不会被删除。安装包没有代码签名，SmartScreen 可能提示。
+Qt 版还可用 `qt/installer/package-installer.ps1` 构建按用户安装的 Windows 安装包。脚本把便携文件与 Qt、MinGW、ICU、字体许可证一起暂存，再调用 NSIS 生成 `qt/dist/Bugshot-0.1.0-win64-setup.exe`；`makensis` 需在 `PATH` 中，或用 `-Makensis` 指定。已验证的安装包为 24,761,656 字节（SHA-256 `8AE02360BD93D6A85EC109E11D95F5D1FAA94C5A2F176A7B644AE18C68BA8CA9`），安装 120 个文件（88,236,065 字节）到 `%LOCALAPPDATA%\Programs\Bugshot`，创建开始菜单文件夹与卸载注册表项。静默安装退出码 0；安装后的程序生成与上文相同的 1800x1125 PNG；静默卸载退出码 0，安装目录、开始菜单文件夹和卸载注册表项均被移除。程序运行时静默安装退出码 2，已有安装保持不变。静默卸载也会被拒绝，但 NSIS 默认启动器会把自己复制到 `%TEMP%`，即使没有删除任何文件也可能返回 0；请先关闭程序，或用 `uninstall.exe /S _?=$INSTDIR` 取得退出码 2（该就地模式会留下 `uninstall.exe`）。`%APPDATA%\DreamNight\Bugshot` 中的会话数据不会被删除。安装包没有代码签名，SmartScreen 可能提示。
 
-`--demo` 加载合成截图；`--size 1440x900` 设置窗口尺寸；`--screenshot <path>` 写出窗口截图后退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获、物理像素选区裁剪，UIA 快照序列化与真实探测，窗口捕获的异步执行路径，重复捕获句柄检查（6 次预热后 80 次测量，GDI/USER 增长不超过 8），DNDL token 值，已注册快捷键与工具的可访问名称，还有 MCP stdio 服务（真实子进程往返、未知工具、损坏与篡改会话、路径逃逸和 junction）。无显示环境使用 offscreen 平台插件。Windows 上 Qt Test 报告 38 passed、0 failed、0 skipped。
+`--demo` 加载合成截图；`--size 1440x900` 设置窗口尺寸；`--screenshot <path>` 写出窗口截图后退出；`--no-tray` 不创建托盘，关闭即退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获、物理像素选区裁剪，UIA 快照序列化与真实探测，窗口捕获的异步执行路径，重复捕获句柄检查（6 次预热后 80 次测量，GDI/USER 增长不超过 8），DNDL token 值，已注册快捷键与工具的可访问名称，托盘菜单与关闭/恢复/回退策略，还有 MCP stdio 服务（真实子进程往返、未知工具、损坏与篡改会话、路径逃逸和 junction）。无显示环境使用 offscreen 平台插件。Windows 上 Qt Test 报告 42 passed、0 failed、0 skipped。
 
-已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用；`PrintWindow` 是同步调用且无法取消，目标窗口无响应时捕获线程可能在窗口关闭后仍未结束。WINDOW 菜单只列出可见且有标题的顶层窗口。Qt MCP 服务是只读的，只通过 stdio 访问本地会话，不做身份认证；它不是 Electron HTTP/SSE 服务的替代品。DNDL 界面只在单台 125% 显示器上检查过 1440x900、1280x820 与 980x640 最小尺寸；其他缩放比例、混合 DPI 桌面和真实屏幕阅读器仍未验证。捕获句柄测试只采样 GDI 与 USER 对象数，不覆盖 GPU 资源，也不能证明其他资源不会泄漏。Qt 外壳没有动画状态转换，因此未使用 DNDL 动效 token。Windows 安装包未签名且按用户安装；覆盖升级、系统级安装和其他 Windows 版本未验证。
+已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用；`PrintWindow` 是同步调用且无法取消，目标窗口无响应时捕获线程可能在窗口关闭后仍未结束。WINDOW 菜单只列出可见且有标题的顶层窗口。Qt MCP 服务是只读的，只通过 stdio 访问本地会话，不做身份认证；它不是 Electron HTTP/SSE 服务的替代品。DNDL 界面只在单台 125% 显示器上检查过 1440x900、1280x820 与 980x640 最小尺寸；其他缩放比例、混合 DPI 桌面和真实屏幕阅读器仍未验证。捕获句柄测试只采样 GDI 与 USER 对象数，不覆盖 GPU 资源，也不能证明其他资源不会泄漏。Qt 外壳没有动画状态转换，因此未使用 DNDL 动效 token。Windows 安装包未签名且按用户安装；覆盖升级、系统级安装和其他 Windows 版本未验证。未提交托盘截图，真实鼠标点击托盘菜单（包括退出）未自动化，已实际走通 UI Automation 调用路径；单实例请求走每用户本地套接字，没有身份认证。Explorer 重启后的托盘图标和其他桌面外壳未验证。
 
 ## 快速开始
 

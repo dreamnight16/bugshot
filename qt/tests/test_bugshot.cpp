@@ -15,6 +15,7 @@
 #include "ui/window_capture_runner.h"
 #endif
 
+#include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -24,10 +25,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLineF>
+#include <QMenu>
 #include <QPainter>
 #include <QPushButton>
 #include <QShortcut>
+#include <QSignalSpy>
 #include <QStandardPaths>
+#include <QSystemTrayIcon>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QToolButton>
@@ -35,6 +39,7 @@
 #include <QtTest/QtTest>
 
 #include <atomic>
+#include <cmath>
 
 using namespace bugshot;
 
@@ -45,6 +50,18 @@ QImage blankImage(const QSize &size, const QColor &color = QColor(QStringLiteral
     QImage image(size, QImage::Format_ARGB32_Premultiplied);
     image.fill(color);
     return image;
+}
+
+qreal linearChannel(qreal value)
+{
+    return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+}
+
+qreal relativeLuminance(const QColor &color)
+{
+    return 0.2126 * linearChannel(color.redF())
+         + 0.7152 * linearChannel(color.greenF())
+         + 0.0722 * linearChannel(color.blueF());
 }
 
 } // namespace
@@ -72,8 +89,12 @@ private slots:
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
     void dndlTokensDriveTheInterface();
+    void applicationIconReadsOnDarkSurfaces();
     void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
+    void trayMenuClosesAndRestoresWindow();
+    void trayUnavailableFallsBackToClose();
+    void trayDisabledCreatesNoTray();
 };
 
 void BugshotTests::geometryMapsDipsToPixels()
@@ -565,6 +586,67 @@ void BugshotTests::dndlTokensDriveTheInterface()
     QVERIFY(!ui::toolIcon(QStringLiteral("pin")).isNull());
 }
 
+void BugshotTests::applicationIconReadsOnDarkSurfaces()
+{
+    const QIcon icon = ui::applicationIcon();
+    QVERIFY(!icon.isNull());
+
+    for (const int size : {16, 24, 32, 48}) {
+        const QImage image = icon.pixmap(QSize(size, size), 1.0).toImage()
+                                 .convertToFormat(QImage::Format_ARGB32);
+        QCOMPARE(image.size(), QSize(size, size));
+
+        int opaque = 0;
+        int dark = 0;
+        int bright = 0;
+        qreal minimum = 1.0;
+        qreal maximum = 0.0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const QColor color = image.pixelColor(x, y);
+                if (color.alpha() < 250)
+                    continue;
+                ++opaque;
+                const qreal value = relativeLuminance(color);
+                minimum = qMin(minimum, value);
+                maximum = qMax(maximum, value);
+                if (value <= 0.05)
+                    ++dark;
+                if (value >= 0.5)
+                    ++bright;
+            }
+        }
+
+        QVERIFY2(opaque >= size * size * 3 / 5, qPrintable(QStringLiteral("size %1 opaque %2")
+                                                              .arg(size).arg(opaque)));
+        QVERIFY2(dark >= size * size / 2, qPrintable(QStringLiteral("size %1 dark %2")
+                                                         .arg(size).arg(dark)));
+        QVERIFY2(bright >= size * size / 50, qPrintable(QStringLiteral("size %1 bright %2")
+                                                            .arg(size).arg(bright)));
+        const qreal contrast = (maximum + 0.05) / (minimum + 0.05);
+        QVERIFY2(contrast >= 4.5, qPrintable(QStringLiteral("size %1 contrast %2")
+                                                .arg(size).arg(contrast)));
+
+        QImage composed(size, size, QImage::Format_ARGB32_Premultiplied);
+        composed.fill(QColor(QStringLiteral("#202020")));
+        QPainter painter(&composed);
+        painter.drawImage(0, 0, image);
+        painter.end();
+        int visible = 0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                if (relativeLuminance(composed.pixelColor(x, y)) >= 0.35)
+                    ++visible;
+            }
+        }
+        QVERIFY2(visible >= size * size / 50, qPrintable(QStringLiteral("size %1 visible %2")
+                                                             .arg(size).arg(visible)));
+        qInfo().nospace() << "icon " << size << "px opaque=" << opaque << " dark=" << dark
+                          << " bright=" << bright << " contrast="
+                          << QString::number(contrast, 'f', 2) << " visible=" << visible;
+    }
+}
+
 void BugshotTests::keyboardPathsAreLabelled()
 {
     MainWindow window;
@@ -630,6 +712,83 @@ void BugshotTests::mainWindowSavesDemoSession()
     QCOMPARE(loaded.annotationCount(), 5);
     QCOMPARE(source, QStringLiteral("Demo · Orbit support console"));
     QDir(root).removeRecursively();
+}
+
+void BugshotTests::trayMenuClosesAndRestoresWindow()
+{
+    MainWindow window(nullptr, true, true);
+    window.show();
+
+    auto *tray = window.findChild<QSystemTrayIcon *>(QStringLiteral("TrayIcon"));
+    QVERIFY(tray != nullptr);
+    QVERIFY(!tray->icon().isNull());
+    QVERIFY(!QApplication::windowIcon().isNull());
+    QCOMPARE(tray->icon().cacheKey(), QApplication::windowIcon().cacheKey());
+
+    QMenu *menu = tray->contextMenu();
+    QVERIFY(menu != nullptr);
+    auto *showHide = window.findChild<QAction *>(QStringLiteral("TrayShowHide"));
+    auto *capture = window.findChild<QAction *>(QStringLiteral("TrayCapture"));
+    auto *region = window.findChild<QAction *>(QStringLiteral("TrayRegion"));
+    auto *quit = window.findChild<QAction *>(QStringLiteral("TrayQuit"));
+    QVERIFY(showHide != nullptr);
+    QVERIFY(capture != nullptr);
+    QVERIFY(region != nullptr);
+    QVERIFY(quit != nullptr);
+    QCOMPARE(capture->text(), QStringLiteral("Capture"));
+    QCOMPARE(region->text(), QStringLiteral("Region"));
+    QCOMPARE(quit->text(), QStringLiteral("Quit"));
+    QCOMPARE(showHide->text(), QStringLiteral("Hide"));
+
+    window.showMinimized();
+    QCoreApplication::processEvents();
+    QVERIFY(window.isMinimized());
+    menu->popup(QPoint(0, 0));
+    QCoreApplication::processEvents();
+    QCOMPARE(showHide->text(), QStringLiteral("Show"));
+    menu->hide();
+
+    showHide->trigger();
+    QVERIFY(window.isVisible());
+    QVERIFY(!window.isMinimized());
+    QCOMPARE(showHide->text(), QStringLiteral("Hide"));
+
+    showHide->trigger();
+    QVERIFY(!window.isVisible());
+    QCOMPARE(showHide->text(), QStringLiteral("Show"));
+
+    showHide->trigger();
+    QVERIFY(window.isVisible());
+    QCOMPARE(showHide->text(), QStringLiteral("Hide"));
+
+    QVERIFY(!window.close());
+    QVERIFY(!window.isVisible());
+    QCOMPARE(showHide->text(), QStringLiteral("Show"));
+
+    QSignalSpy quitSpy(&window, &MainWindow::quitRequested);
+    quit->trigger();
+    QCOMPARE(quitSpy.count(), 1);
+    QVERIFY(!window.isVisible());
+}
+
+void BugshotTests::trayUnavailableFallsBackToClose()
+{
+    MainWindow window(nullptr, true, false);
+    window.setAttribute(Qt::WA_QuitOnClose, false);
+    window.show();
+    QVERIFY(window.findChild<QSystemTrayIcon *>(QStringLiteral("TrayIcon")) == nullptr);
+    QVERIFY(window.close());
+    QVERIFY(!window.isVisible());
+}
+
+void BugshotTests::trayDisabledCreatesNoTray()
+{
+    MainWindow window(nullptr, false, true);
+    window.setAttribute(Qt::WA_QuitOnClose, false);
+    window.show();
+    QVERIFY(window.findChild<QSystemTrayIcon *>(QStringLiteral("TrayIcon")) == nullptr);
+    QVERIFY(window.close());
+    QVERIFY(!window.isVisible());
 }
 
 #ifdef Q_OS_WIN

@@ -40,6 +40,7 @@
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStandardPaths>
+#include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolButton>
 #include <QUndoStack>
@@ -101,17 +102,107 @@ int monitorUnderCursor(const platform::DesktopFrame &frame)
 
 } // namespace
 
-MainWindow::MainWindow(QWidget *parent)
+bool MainWindow::systemTrayAvailable()
+{
+    return QSystemTrayIcon::isSystemTrayAvailable();
+}
+
+MainWindow::MainWindow(QWidget *parent, bool trayEnabled, bool trayAvailable)
     : QMainWindow(parent)
     , undoStack_(new QUndoStack(this))
 {
     setWindowTitle(QStringLiteral("Bugshot"));
+    if (QApplication::windowIcon().isNull())
+        QApplication::setWindowIcon(ui::applicationIcon());
     resize(1440, 900);
     setMinimumSize(980, 640);
     buildUi();
     applyStyle();
     connectSignals();
     syncInspector();
+    if (trayEnabled && trayAvailable)
+        createTray();
+}
+
+void MainWindow::createTray()
+{
+    trayIcon_ = new QSystemTrayIcon(QApplication::windowIcon(), this);
+    trayIcon_->setObjectName(QStringLiteral("TrayIcon"));
+    trayIcon_->setToolTip(QStringLiteral("Bugshot"));
+
+    trayMenu_ = new QMenu(this);
+    trayMenu_->setObjectName(QStringLiteral("TrayMenu"));
+
+    trayShowHideAction_ = trayMenu_->addAction(QStringLiteral("Hide"));
+    trayShowHideAction_->setObjectName(QStringLiteral("TrayShowHide"));
+    trayMenu_->addSeparator();
+
+    trayCaptureAction_ = trayMenu_->addAction(ui::toolIcon(QStringLiteral("capture")),
+                                              QStringLiteral("Capture"));
+    trayCaptureAction_->setObjectName(QStringLiteral("TrayCapture"));
+    trayRegionAction_ = trayMenu_->addAction(ui::toolIcon(QStringLiteral("region")),
+                                             QStringLiteral("Region"));
+    trayRegionAction_->setObjectName(QStringLiteral("TrayRegion"));
+    trayMenu_->addSeparator();
+
+    trayQuitAction_ = trayMenu_->addAction(QStringLiteral("Quit"));
+    trayQuitAction_->setObjectName(QStringLiteral("TrayQuit"));
+
+    connect(trayMenu_, &QMenu::aboutToShow, this, &MainWindow::updateTrayMenu);
+    connect(trayShowHideAction_, &QAction::triggered, this, &MainWindow::toggleWindowFromTray);
+    connect(trayCaptureAction_, &QAction::triggered, this, [this] {
+        showFromTray();
+        captureFullScreen();
+    });
+    connect(trayRegionAction_, &QAction::triggered, this, [this] {
+        showFromTray();
+        beginRegionCapture();
+    });
+    connect(trayQuitAction_, &QAction::triggered, this, &MainWindow::quitFromTray);
+
+    trayIcon_->setContextMenu(trayMenu_);
+    trayIcon_->show();
+}
+
+void MainWindow::updateTrayMenu()
+{
+    if (!trayShowHideAction_)
+        return;
+    // toggleWindowFromTray treats a minimized window as hidden, so the label must agree.
+    const bool shown = isVisible() && !isMinimized();
+    trayShowHideAction_->setText(shown ? QStringLiteral("Hide") : QStringLiteral("Show"));
+}
+
+void MainWindow::toggleWindowFromTray()
+{
+    if (isVisible() && !isMinimized())
+        hide();
+    else
+        showFromTray();
+    updateTrayMenu();
+}
+
+void MainWindow::showFromTray()
+{
+    if (isMinimized())
+        showNormal();
+    else
+        show();
+    raise();
+    activateWindow();
+#ifdef Q_OS_WIN
+    // raise() can be refused while the window is hidden; ask the foreground owner directly.
+    SetForegroundWindow(reinterpret_cast<HWND>(winId()));
+#endif
+}
+
+void MainWindow::quitFromTray()
+{
+    if (quitting_)
+        return;
+    quitting_ = true;
+    close();
+    emit quitRequested();
 }
 
 void MainWindow::buildUi()
@@ -678,6 +769,13 @@ void MainWindow::startWindowCapture(quintptr window, const QString &title)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (trayIcon_ && !quitting_) {
+        closeOverlays();
+        hide();
+        updateTrayMenu();
+        event->ignore();
+        return;
+    }
     closing_ = true;
     uiaTimerPending_ = false;
     if (uiaButton_)

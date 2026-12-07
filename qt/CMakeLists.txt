@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network)
 qt_standard_project_setup()
 set(CMAKE_AUTOUIC OFF)
 
@@ -72,7 +72,7 @@ qt_add_executable(bugshot_qt WIN32
     src/main.cpp
     resources/resources.qrc
 )
-target_link_libraries(bugshot_qt PRIVATE bugshot_ui)
+target_link_libraries(bugshot_qt PRIVATE bugshot_ui Qt6::Network)
 if(WIN32)
     target_link_libraries(bugshot_qt PRIVATE user32 gdi32 shell32)
 endif()

@@ -14,8 +14,10 @@ The image was captured from the Release build at a logical window size of 1440x9
 - Save a session, reopen the most recent one, and export PNG + Markdown + JSON.
 - Probe the foreground window with UI Automation, keep the tree in the session, and include it in the Markdown report.
 - DNDL 2.0 interface composed from token roles, with the bundled Dela Gothic One display face.
+- System tray menu with Show/Hide, Capture, Region, and Quit; closing the window hides it while the tray is available.
+- Single-instance handoff: launching the executable again asks the running window to show and raise.
 
-Not implemented yet: tray icon, auto-update, and zoom/pan. The interface is English-only for now.
+Not implemented yet: auto-update and zoom/pan. The interface is English-only for now.
 
 ## Interface model
 
@@ -51,23 +53,31 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, and `--screenshot <path>` writes the window to a PNG and exits.
+Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, `--screenshot <path>` writes the window to a PNG and exits, and `--no-tray` disables the tray and single-instance handshake so closing the window exits.
 
 The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off. The DNDL header comes from `dreamnight-design` at configure time; it is not vendored into this repository.
+
+## System tray
+
+The GUI creates a `QSystemTrayIcon` with a `QMenu` containing Show/Hide, Capture, Region, and Quit. The icon is the generated capture glyph from `ui::applicationIcon()`; there is no separate `.ico` asset. Closing the window calls `closeEvent`, hides the window, clears any capture overlays, and ignores the event while the tray exists. Quit sets the quitting flag, closes the window for the normal shutdown path, and emits `quitRequested`, which `main.cpp` connects to `QApplication::quit`.
+
+`main.cpp` names a per-user `QLocalServer` from a SHA-256 of `QStandardPaths::AppLocalDataLocation`. A later launch connects to that name, writes `show`, and exits 0; the running instance calls `showFromTray()`, which restores a minimized window, raises it, and asks Windows for the foreground. The handshake is skipped for `--screenshot` and `--no-tray`. If `QSystemTrayIcon::isSystemTrayAvailable()` is false, no tray is created and closing uses the ordinary path; if the local server cannot listen and no instance answers, startup continues with a warning.
+
+A real run confirmed the close policy and the handoff: `WM_CLOSE` hid the window while the process stayed alive, and a second `--demo` launch exited 0 after the first window became visible again with the same `HWND`. The tray menu was then opened in a real run; UI Automation read Show, Capture, Region, and Quit, and invoking Quit ended the process. No tray screenshot is committed. QtTest covers the menu actions and the close/fallback policy; a real mouse click on the menu items, including Quit, was not automated.
 
 ## Portable package
 
 With the MSYS2 prefix on `PATH`, run `qt/scripts/package-windows.ps1`. It installs the Release build into `qt/dist/Bugshot`, lets `windeployqt` add the Qt DLLs and plugins, then walks PE imports with `objdump -p` and copies the non-Qt runtime (MinGW, ICU, glib, harfbuzz, and their dependencies) next to the executable. The result is zipped as `qt/dist/Bugshot-0.1.0-win64-portable.zip`.
 
-The checked package contained 44 files, 87,587,579 bytes extracted, and 35,939,383 bytes zipped. Extracted to a clean directory and launched with `PATH` set to `C:\Windows\system32;C:\Windows`, `bugshot_qt.exe --demo --screenshot portable.png` exited 0 and wrote an 1800x1125 PNG (1440x900 logical at 125%).
+The checked package contained 119 files, 88,179,048 bytes extracted, and 35,947,407 bytes zipped. Extracted to a clean directory and launched with `PATH` set to `C:\Windows\system32;C:\Windows`, `bugshot_qt.exe --demo --screenshot portable.png` exited 0 and wrote an 1800x1125 PNG (1440x900 logical at 125%).
 
 ### Windows installer
 
-With the MSYS2 prefix on `PATH`, run `qt/installer/package-installer.ps1`. It invokes the portable packager, stages a copy as `qt/dist/Bugshot-installer`, adds `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, and the license texts under `licenses/`, then compiles `qt/dist/Bugshot-0.1.0-win64-setup.exe` with NSIS. The portable folder and zip stay at 44 files.
+With the MSYS2 prefix on `PATH`, run `qt/installer/package-installer.ps1`. It invokes the portable packager, stages a copy as `qt/dist/Bugshot-installer`, adds `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, and the license texts under `licenses/`, then compiles `qt/dist/Bugshot-0.1.0-win64-setup.exe` with NSIS. The portable folder and zip stay at 119 files.
 
 `makensis` must be on `PATH` or passed with `-Makensis`. On this machine the build used NSIS 3.04 from electron-builder's cache; the script falls back to that path and the standard NSIS install locations. The installer is per-user: it requests no elevation, installs to `%LOCALAPPDATA%\Programs\Bugshot`, creates a `Bugshot` Start Menu folder with the app and uninstaller, and registers the uninstaller under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`. Silent install is `/S`; `uninstall.exe /S` removes the install directory, Start Menu folder, and registry key. Session data under `%APPDATA%\DreamNight\Bugshot` is not touched. If the app is running, install and uninstall are refused: silent install exits 2. The default uninstall launcher can return 0 because NSIS runs a temporary copy, even though nothing is removed; close the app first, or use `uninstall.exe /S _?=$INSTDIR` to get exit 2 (that in-place form leaves `uninstall.exe` behind).
 
-The checked installer was 24,759,869 bytes, SHA-256 `1685B39AA9132AC575B591446E5A8727AC3DDBDB41688FCD1F27EBA41C46074C`. Silent installation exited 0 and placed 120 files (88,212,150 bytes), including the licenses. The installed executable ran `--demo --size 1440x900 --screenshot` with exit 0 and wrote an 1800x1125 PNG whose SHA-256 matches `docs/qt-dndl-1440.png`. A silent install over the running app exited 2 and left the same 120 files and executable hash unchanged. Silent uninstall exited 0; the install directory, Start Menu folder, and uninstall registry key were gone afterwards. The installer is not code-signed (`Get-AuthenticodeSignature` reports `NotSigned`), so Windows SmartScreen may warn. Upgrade-in-place and system-wide installation were not tested.
+The checked installer was 24,761,656 bytes, SHA-256 `8AE02360BD93D6A85EC109E11D95F5D1FAA94C5A2F176A7B644AE18C68BA8CA9`. Silent installation exited 0 and placed 120 files (88,236,065 bytes), including the licenses. The installed executable ran `--demo --size 1440x900 --screenshot` with exit 0 and wrote an 1800x1125 PNG whose SHA-256 matches `docs/qt-dndl-1440.png`. A silent install over the running app exited 2 and left the same 120 files and executable hash unchanged. Silent uninstall exited 0; the install directory, Start Menu folder, and uninstall registry key were gone afterwards. The installer is not code-signed (`Get-AuthenticodeSignature` reports `NotSigned`), so Windows SmartScreen may warn. Upgrade-in-place and system-wide installation were not tested.
 
 ## Capture path
 
@@ -104,7 +114,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 
 ## Tests
 
-`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 38 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, and the registered shortcuts plus accessible names of the six mark tools. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executables report 38 passed, 0 failed, 0 skipped.
+`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 42 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, the registered shortcuts plus accessible names of the six mark tools, and the tray menu, close-to-tray, restore, fallback, and `--no-tray` construction policies. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executables report 42 passed, 0 failed, 0 skipped.
 
 ## Known limits
 
@@ -118,6 +128,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 - The MCP server is read-only and stdio-only; it does not authenticate clients and is not a replacement for the Electron HTTP/SSE server.
 - The interface was checked at 1440x900, 1280x820, and the 980x640 minimum on one 125% display. Other scale factors, mixed-DPI desks, and a real screen-reader pass are unverified.
 - DNDL motion tokens are not used because the Qt shell has no animated transitions; adding animation would not be justified by the current interaction model.
+- Tray screenshots are not committed; real mouse clicks on the tray menu, including Quit, were not automated (the UI Automation invocation path was exercised). Explorer restart with a live tray icon and other desktop shells were not tested. The single-instance socket is per-user and has no authentication.
 - There is no crash reporting or telemetry.
 
 ## Font
