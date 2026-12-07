@@ -42,7 +42,7 @@ Qt 外殼依 DNDL 2.0 的物件鏈組織：選取的標註工具決定畫布畫�
 
 Qt 版也會建置 `bugshot_mcp`：以 stdin/stdout 執行的唯讀 MCP 服務，使用 JSON-RPC 2.0，不由 GUI 啟動，也不監聽連接埠。`list_sessions` 回傳工作階段中繼資料，`read_session` 驗證清單與圖片路徑並回報位元組數和 SHA-256，`read_annotations` 回傳註解。未知工具、絕對路徑、含 `..` 的路徑、符號連結和 junction 都會被拒絕；stdout 只輸出協定訊息，stderr 只輸出啟動列。單一訊息上限 1 MiB，請求依序處理。執行 `qt/build/bugshot_mcp.exe --sessions-dir <目錄>`；省略參數時使用 Qt 版的工作階段目錄。服務不提供截圖、寫入或匯出工具。
 
-尚未實作：系統匣、自動更新、縮放/平移、安裝程式。Qt 介面目前僅有英文。
+尚未實作：系統匣、自動更新、縮放/平移。Qt 介面目前僅有英文。
 
 ### 建置（Windows，MSYS2 UCRT64）
 
@@ -58,15 +58,19 @@ ctest --test-dir qt/build --output-on-failure
 
 在已把 MSYS2 前綴加入 `PATH` 的 shell 中執行 `qt/scripts/package-windows.ps1`，可產生可攜目錄與 zip（含 Qt DLL、外掛以及 MinGW/ICU 執行階段閉包）。指令碼輸出 `qt/dist/Bugshot/` 與 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已驗證的包含 44 個檔案，解壓後 87,587,579 位元組，zip 為 35,939,383 位元組。將包解壓後僅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 啟動，`--demo --screenshot` 結束碼 0，產生 1800x1125 PNG（125% 縮放下 1440x900 邏輯尺寸）。
 
+Qt 版也可用 `qt/installer/package-installer.ps1` 建置按使用者安裝的 Windows 安裝程式。指令碼會把可攜檔案與 Qt、MinGW、ICU、字型授權一起暫存，再呼叫 NSIS 產生 `qt/dist/Bugshot-0.1.0-win64-setup.exe`；`makensis` 需在 `PATH` 中，或以 `-Makensis` 指定。已驗證的安裝程式為 24,751,499 位元組，安裝 120 個檔案（88,208,655 位元組）到 `%LOCALAPPDATA%\Programs\Bugshot`，建立開始功能表資料夾與卸載登錄機碼。靜默安裝結束碼 0；安裝後的程式產生與上文相同的 1800x1125 PNG；靜默卸載結束碼 0，安裝目錄、開始功能表資料夾與卸載機碼均移除。`%APPDATA%\DreamNight\Bugshot` 的工作階段資料不會刪除。安裝程式沒有程式碼簽章，SmartScreen 可能提示。
+
 `--demo` 載入合成截圖；`--size 1440x900` 設定視窗尺寸；`--screenshot <path>` 寫出視窗截圖後結束。測試涵蓋座標映射、復原/重做、不透明遮蔽、工作階段驗證、匯出產物、真實桌面擷取、物理像素選取裁切，UIA 快照序列化與真實探測，視窗擷取的非同步執行路徑，重複擷取控制代碼檢查（6 次預熱後 80 次測量，GDI/USER 成長不超過 8），DNDL token 值，已註冊快速鍵與工具的可存取名稱，還有 MCP stdio 服務（真實子程序往返、未知工具、損壞與遭竄改的工作階段、路徑逃逸和 junction）。無顯示環境使用 offscreen 平台外掛。Windows 上 Qt Test 回報 38 passed、0 failed、0 skipped。
 
-已知限制：混合 DPI 的多顯示器實機環境尚未驗證；GDI 擷取對受保護或硬體加速內容可能回傳黑畫面；選取覆蓋層是普通頂層視窗，可能無法覆蓋獨占全螢幕應用程式；`PrintWindow` 是同步呼叫且無法取消，目標視窗無回應時擷取執行緒可能在視窗關閉後仍未結束。WINDOW 選單只列出可見且有標題的頂層視窗。Qt MCP 服務是唯讀的，只透過 stdio 存取本機工作階段，不做身分驗證；它不是 Electron HTTP/SSE 服務的替代品。DNDL 介面只在單台 125% 顯示器上檢查過 1440x900、1280x820 與 980x640 最小尺寸；其他縮放比例、混合 DPI 桌面與真實螢幕閱讀器仍未驗證。擷取控制代碼測試只取樣 GDI 與 USER 物件數，不涵蓋 GPU 資源，也不能證明其他資源不會洩漏。Qt 外殼沒有動畫狀態轉換，因此未使用 DNDL 動效 token。
+已知限制：混合 DPI 的多顯示器實機環境尚未驗證；GDI 擷取對受保護或硬體加速內容可能回傳黑畫面；選取覆蓋層是普通頂層視窗，可能無法覆蓋獨占全螢幕應用程式；`PrintWindow` 是同步呼叫且無法取消，目標視窗無回應時擷取執行緒可能在視窗關閉後仍未結束。WINDOW 選單只列出可見且有標題的頂層視窗。Qt MCP 服務是唯讀的，只透過 stdio 存取本機工作階段，不做身分驗證；它不是 Electron HTTP/SSE 服務的替代品。DNDL 介面只在單台 125% 顯示器上檢查過 1440x900、1280x820 與 980x640 最小尺寸；其他縮放比例、混合 DPI 桌面與真實螢幕閱讀器仍未驗證。擷取控制代碼測試只取樣 GDI 與 USER 物件數，不涵蓋 GPU 資源，也不能證明其他資源不會洩漏。Qt 外殼沒有動畫狀態轉換，因此未使用 DNDL 動效 token。Windows 安裝程式未簽章且按使用者安裝；就地升級、程式執行中卸載、系統級安裝與其他 Windows 版本未驗證。
 
 ## 快速開始
 
 ### 下載安裝
 
 從 [Releases](https://github.com/dreamnight16/bugshot/releases) 下載最新安裝檔。
+
+Releases 中的安裝檔是 Electron 版本；Qt 預覽版的本機安裝程式需依上文從原始碼建置。
 
 | 平台 | 安裝檔 |
 |------|--------|
