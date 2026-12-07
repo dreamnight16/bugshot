@@ -366,7 +366,10 @@ bool saveSessionTo(const Document &document, const QString &directory, const QSt
     if (!writePng(document.image(), dir.filePath(QStringLiteral("capture.png")), error))
         return false;
 
-    QJsonObject manifest = documentToJson(document, source, QDateTime::currentDateTime());
+    const QDateTime createdAt = document.createdAt().isValid()
+                                  ? document.createdAt()
+                                  : QDateTime::currentDateTime();
+    QJsonObject manifest = documentToJson(document, source, createdAt);
     manifest.insert("imageFile", QStringLiteral("capture.png"));
     const QString json = QString::fromUtf8(QJsonDocument(manifest).toJson(QJsonDocument::Indented));
     return writeText(dir.filePath(QStringLiteral("session.json")), json, error);
@@ -404,6 +407,11 @@ bool loadSession(const QString &directory, Document *document, QString *source, 
             *error = QStringLiteral("Unsupported session schema.");
         return false;
     }
+
+    const QString createdAtText = root.value("createdAt").toString();
+    QDateTime createdAt = QDateTime::fromString(createdAtText, Qt::ISODateWithMs);
+    if (!createdAt.isValid())
+        createdAt = QDateTime::fromString(createdAtText, Qt::ISODate);
 
     const QJsonObject imageInfo = root.value("image").toObject();
     const QString imageFile = root.value("imageFile").toString(QStringLiteral("capture.png"));
@@ -461,6 +469,8 @@ bool loadSession(const QString &directory, Document *document, QString *source, 
         return false;
 
     document->setImage(image);
+    if (createdAt.isValid())
+        document->setCreatedAt(createdAt);
     for (const Annotation &annotation : annotations)
         document->addAnnotation(annotation);
     if (uia.available)
@@ -524,14 +534,16 @@ bool saveBundle(const Document &document, const QString &directory, const QStrin
     }
 
     QDir dir(directory);
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime createdAt = document.createdAt().isValid()
+                                  ? document.createdAt()
+                                  : QDateTime::currentDateTime();
     const QString pngName = base + QStringLiteral(".png");
     if (!writePng(document.image(), dir.filePath(pngName), error))
         return false;
     if (!writeText(dir.filePath(base + QStringLiteral(".md")),
-                   documentToMarkdown(document, source, now, pngName), error))
+                   documentToMarkdown(document, source, createdAt, pngName), error))
         return false;
-    QJsonObject manifest = documentToJson(document, source, now);
+    QJsonObject manifest = documentToJson(document, source, createdAt);
     manifest.insert(QStringLiteral("imageFile"), pngName);
     if (!writeText(dir.filePath(base + QStringLiteral(".json")),
                    QString::fromUtf8(QJsonDocument(manifest).toJson(QJsonDocument::Indented)),

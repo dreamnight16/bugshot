@@ -3,21 +3,23 @@
 #include "core/document.h"
 #include "ui/canvas_widget.h"
 
-#include <QDateTime>
 #include <QMainWindow>
 #include <QPointer>
 #include <QVector>
 
 class QAction;
 class QButtonGroup;
+class QCloseEvent;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QToolButton;
 class QUndoStack;
 
 namespace bugshot {
 
 class CaptureOverlay;
+class UiaProbeRunner;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -25,6 +27,9 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     void loadDemoDocument();
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
 
 private:
     void buildUi();
@@ -68,9 +73,12 @@ private:
     QAction *deleteAction_ = nullptr;
     QToolButton *undoButton_ = nullptr;
     QToolButton *redoButton_ = nullptr;
+    QPushButton *uiaButton_ = nullptr;
+    UiaProbeRunner *uiaProbe_ = nullptr;
 
     QString sourceName_ = QStringLiteral("No capture");
-    QDateTime capturedAt_;
+    bool closing_ = false;
+    bool uiaTimerPending_ = false;
     bool loadingNote_ = false;
 };
 

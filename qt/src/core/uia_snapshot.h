@@ -1,7 +1,8 @@
 #pragma once
 
-#include <QString>
+#include <QMetaType>
 #include <QRect>
+#include <QString>
 #include <vector>
 
 namespace bugshot {
@@ -31,3 +32,5 @@ struct UiaSnapshot {
 };
 
 } // namespace bugshot
+
+Q_DECLARE_METATYPE(bugshot::UiaSnapshot)

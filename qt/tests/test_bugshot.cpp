@@ -6,12 +6,14 @@
 #include "infra/session_store.h"
 #include "ui/capture_overlay.h"
 #include "ui/main_window.h"
+#include "ui/uia_probe_runner.h"
 #ifdef Q_OS_WIN
 #include "platform/win/screen_capture.h"
 #include "platform/win/uia_probe.h"
 #endif
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -23,6 +25,7 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QUndoStack>
 #include <QtTest/QtTest>
 
@@ -54,6 +57,8 @@ private slots:
     void sessionRejectsTamperedHash();
     void sessionRejectsEscapingImage();
     void bundleWritesAllArtifacts();
+    void asyncProbeRunsOffTheGuiThread();
+    void sessionPreservesCreatedAt();
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
     void mainWindowSavesDemoSession();
@@ -364,6 +369,76 @@ void BugshotTests::bundleWritesAllArtifacts()
     QVERIFY(json.isObject());
     QCOMPARE(json.object().value(QStringLiteral("imageFile")).toString(),
              QStringLiteral("unit-capture.png"));
+}
+
+void BugshotTests::asyncProbeRunsOffTheGuiThread()
+{
+    UiaProbeRunner runner;
+    runner.setProbe([] {
+        QThread::msleep(50);
+        UiaSnapshot snapshot;
+        snapshot.available = true;
+        snapshot.windowTitle =
+            QThread::currentThread() == QCoreApplication::instance()->thread()
+                ? QStringLiteral("gui")
+                : QStringLiteral("worker");
+        return snapshot;
+    });
+
+    QSignalSpy started(&runner, &UiaProbeRunner::started);
+    QSignalSpy finished(&runner, &UiaProbeRunner::finished);
+    QVERIFY(started.isValid());
+    QVERIFY(finished.isValid());
+
+    QVERIFY(runner.start());
+    QVERIFY(!runner.start());
+    QCOMPARE(started.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 2000);
+
+    const UiaSnapshot snapshot = finished.takeFirst().at(0).value<UiaSnapshot>();
+    QVERIFY(snapshot.available);
+    QCOMPARE(snapshot.windowTitle, QStringLiteral("worker"));
+    QTRY_VERIFY(!runner.isRunning());
+}
+
+void BugshotTests::sessionPreservesCreatedAt()
+{
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+
+    const QDateTime createdAt =
+        QDateTime::fromString(QStringLiteral("2024-03-04T05:06:07.890+08:00"), Qt::ISODateWithMs);
+    QVERIFY(createdAt.isValid());
+
+    Document document;
+    document.setImage(blankImage(QSize(40, 30)));
+    document.setCreatedAt(createdAt);
+
+    const QString directory = temporary.filePath(QStringLiteral("session"));
+    QString error;
+    QVERIFY2(infra::saveSessionTo(document, directory, QStringLiteral("timestamp test"), &error),
+             qPrintable(error));
+
+    Document loaded;
+    QVERIFY2(infra::loadSession(directory, &loaded, nullptr, &error), qPrintable(error));
+    QCOMPARE(loaded.createdAt().toUTC(), createdAt.toUTC());
+    QCOMPARE(loaded.createdAt().offsetFromUtc(), createdAt.offsetFromUtc());
+
+    QVERIFY2(infra::saveBundle(loaded, temporary.path(), QStringLiteral("timestamped"),
+                               QStringLiteral("timestamp test"), &error),
+             qPrintable(error));
+
+    QFile jsonFile(temporary.filePath(QStringLiteral("timestamped.json")));
+    QVERIFY(jsonFile.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(jsonFile.readAll()).object();
+    const QDateTime bundledCreatedAt =
+        QDateTime::fromString(root.value(QStringLiteral("createdAt")).toString(), Qt::ISODateWithMs);
+    QVERIFY(bundledCreatedAt.isValid());
+    QCOMPARE(bundledCreatedAt.toUTC(), createdAt.toUTC());
+
+    QFile markdown(temporary.filePath(QStringLiteral("timestamped.md")));
+    QVERIFY(markdown.open(QIODevice::ReadOnly));
+    QVERIFY(markdown.readAll().contains("Captured: 2024-03-04T05:06:07"));
 }
 
 void BugshotTests::desktopCaptureProducesFrame()

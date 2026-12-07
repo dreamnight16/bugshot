@@ -9,11 +9,13 @@
 #include "ui/canvas_widget.h"
 #include "ui/capture_overlay.h"
 #include "ui/icons.h"
+#include "ui/uia_probe_runner.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QCloseEvent>
 #include <QCursor>
 #include <QDir>
 #include <QFileDialog>
@@ -155,10 +157,10 @@ void MainWindow::buildUi()
     connect(region, &QPushButton::clicked, this, &MainWindow::beginRegionCapture);
     headerLayout->addWidget(region);
 
-    auto *uia = new QPushButton(QStringLiteral("UIA"));
-    uia->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
-    connect(uia, &QPushButton::clicked, this, &MainWindow::probeAutomation);
-    headerLayout->addWidget(uia);
+    uiaButton_ = new QPushButton(QStringLiteral("UIA"));
+    uiaButton_->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
+    connect(uiaButton_, &QPushButton::clicked, this, &MainWindow::probeAutomation);
+    headerLayout->addWidget(uiaButton_);
 
     auto *divider = new QFrame;
     divider->setFrameShape(QFrame::VLine);
@@ -434,6 +436,26 @@ void MainWindow::connectSignals()
         undoStack_->push(new SetCommentCommand(&document_, index, text));
         setStatus(QStringLiteral("Note saved with the selected mark."));
     });
+
+#ifdef Q_OS_WIN
+    uiaProbe_ = new UiaProbeRunner(this);
+    uiaProbe_->setProbe([] { return platform::probeForegroundWindow(); });
+    connect(uiaProbe_, &UiaProbeRunner::finished, this, [this](const UiaSnapshot &snapshot) {
+        if (closing_)
+            return;
+        if (uiaButton_)
+            uiaButton_->setEnabled(true);
+        if (!snapshot.available) {
+            setStatus(QStringLiteral("UI Automation failed: %1").arg(snapshot.error));
+            return;
+        }
+        document_.setUiaSnapshot(snapshot);
+        setStatus(QStringLiteral("UI Automation: %1 nodes from \"%2\" in %3 ms.")
+                      .arg(snapshot.nodeCount())
+                      .arg(snapshot.windowTitle)
+                      .arg(snapshot.elapsedMs));
+    });
+#endif
 }
 
 void MainWindow::selectTool(CanvasWidget::Tool tool)
@@ -502,22 +524,33 @@ void MainWindow::syncInspector()
 void MainWindow::probeAutomation()
 {
 #ifdef Q_OS_WIN
+    if (closing_ || uiaTimerPending_ || !uiaProbe_ || uiaProbe_->isRunning())
+        return;
+    uiaTimerPending_ = true;
+    uiaButton_->setEnabled(false);
     setStatus(QStringLiteral("UI Automation: focus the target window within 3 seconds."));
     QTimer::singleShot(3000, this, [this] {
-        const UiaSnapshot snapshot = platform::probeForegroundWindow();
-        if (!snapshot.available) {
-            setStatus(QStringLiteral("UI Automation failed: %1").arg(snapshot.error));
+        uiaTimerPending_ = false;
+        if (closing_)
             return;
+        setStatus(QStringLiteral("UI Automation: probing the foreground window."));
+        if (!uiaProbe_->start()) {
+            uiaButton_->setEnabled(true);
+            setStatus(QStringLiteral("UI Automation: a probe is already running."));
         }
-        document_.setUiaSnapshot(snapshot);
-        setStatus(QStringLiteral("UI Automation: %1 nodes from \"%2\" in %3 ms.")
-                      .arg(snapshot.nodeCount())
-                      .arg(snapshot.windowTitle)
-                      .arg(snapshot.elapsedMs));
     });
 #else
     setStatus(QStringLiteral("UI Automation is only implemented on Windows."));
 #endif
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    closing_ = true;
+    uiaTimerPending_ = false;
+    if (uiaButton_)
+        uiaButton_->setEnabled(false);
+    QMainWindow::closeEvent(event);
 }
 
 void MainWindow::addAnnotation(const Annotation &annotation)
@@ -546,7 +579,6 @@ void MainWindow::setCapture(const QImage &image, const QString &source)
     document_.setImage(image);
     undoStack_->clear();
     sourceName_ = source;
-    capturedAt_ = QDateTime::currentDateTime();
     setStatus(QStringLiteral("Captured %1 x %2 px from %3.")
                   .arg(image.width())
                   .arg(image.height())
@@ -658,7 +690,6 @@ void MainWindow::openLatestSession()
     }
     undoStack_->clear();
     sourceName_ = source;
-    capturedAt_ = QDateTime::currentDateTime();
     syncInspector();
     setStatus(QStringLiteral("Opened %1 with %2 marks.")
                   .arg(source)
@@ -677,9 +708,11 @@ void MainWindow::exportBundle()
     if (directory.isEmpty())
         return;
 
+    const QDateTime createdAt = document_.createdAt().isValid()
+                                  ? document_.createdAt()
+                                  : QDateTime::currentDateTime();
     const QString base = QStringLiteral("bugshot-")
-                         + (capturedAt_.isValid() ? capturedAt_ : QDateTime::currentDateTime())
-                               .toString(QStringLiteral("yyyyMMdd-HHmmss"));
+                         + createdAt.toString(QStringLiteral("yyyyMMdd-HHmmss"));
     QString error;
     if (!infra::saveBundle(document_, directory, base, sourceName_, &error)) {
         setStatus(QStringLiteral("Export failed: %1").arg(error));
@@ -695,10 +728,11 @@ void MainWindow::copyMarkdown()
         setStatus(QStringLiteral("Capture something before copying a report."));
         return;
     }
+    const QDateTime createdAt = document_.createdAt().isValid()
+                                  ? document_.createdAt()
+                                  : QDateTime::currentDateTime();
     const QString markdown =
-        infra::documentToMarkdown(document_, sourceName_,
-                                  capturedAt_.isValid() ? capturedAt_ : QDateTime::currentDateTime(),
-                                  QString());
+        infra::documentToMarkdown(document_, sourceName_, createdAt, QString());
     QApplication::clipboard()->setText(markdown);
     setStatus(QStringLiteral("Markdown report copied to the clipboard."));
 }
@@ -871,7 +905,6 @@ void MainWindow::loadDemoDocument()
 
     document_.setImage(image);
     sourceName_ = QStringLiteral("Demo · Orbit support console");
-    capturedAt_ = QDateTime::currentDateTime();
 
     Annotation box;
     box.type = AnnotationType::Rectangle;

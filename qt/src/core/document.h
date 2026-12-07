@@ -3,6 +3,7 @@
 #include "core/annotation.h"
 #include "core/uia_snapshot.h"
 
+#include <QDateTime>
 #include <QImage>
 #include <QList>
 #include <QObject>
@@ -20,6 +21,11 @@ public:
     const QImage &image() const { return image_; }
     bool hasImage() const { return !image_.isNull(); }
     void setImage(const QImage &image);
+
+    // Time the capture was taken. setImage() initialises this to now; loading a
+    // session restores the timestamp recorded in session.json.
+    const QDateTime &createdAt() const { return createdAt_; }
+    void setCreatedAt(const QDateTime &createdAt);
 
     const QList<Annotation> &annotations() const { return annotations_; }
     int annotationCount() const { return static_cast<int>(annotations_.size()); }
@@ -49,6 +55,7 @@ signals:
 
 private:
     QImage image_;
+    QDateTime createdAt_;
     QList<Annotation> annotations_;
     UiaSnapshot uia_;
     int selectedIndex_ = -1;
