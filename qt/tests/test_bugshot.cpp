@@ -634,6 +634,7 @@ void BugshotTests::mainWindowSavesDemoSession()
 
 #ifdef Q_OS_WIN
 extern int runWindowCaptureTests(int argc, char **argv);
+extern int runCaptureResourceTests(int argc, char **argv);
 #endif
 extern int runMcpStdioTests(int argc, char **argv);
 
@@ -647,6 +648,7 @@ int main(int argc, char *argv[])
     }
 #ifdef Q_OS_WIN
     status |= runWindowCaptureTests(argc, argv);
+    status |= runCaptureResourceTests(argc, argv);
 #endif
     status |= runMcpStdioTests(argc, argv);
     return status;

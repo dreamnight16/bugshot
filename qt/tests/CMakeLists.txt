@@ -3,6 +3,7 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 set(BUGSHOT_TEST_SOURCES test_bugshot.cpp test_mcp_stdio.cpp)
 if(WIN32)
     list(APPEND BUGSHOT_TEST_SOURCES test_window_capture.cpp)
+    list(APPEND BUGSHOT_TEST_SOURCES test_capture_resources.cpp)
 endif()
 
 add_executable(bugshot_tests ${BUGSHOT_TEST_SOURCES})

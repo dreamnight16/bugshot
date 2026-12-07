@@ -1,3 +1,4 @@
+#include "native_window.h"
 #include "platform/win/window_capture.h"
 
 #include <QCoreApplication>
@@ -5,117 +6,9 @@
 #include <QString>
 #include <QtTest/QtTest>
 
-#include <string>
+using bugshot::test::NativeWindow;
+using bugshot::test::lastError;
 
-namespace {
-
-class NativeWindow {
-public:
-    NativeWindow() = default;
-    ~NativeWindow()
-    {
-        if (handle_ != nullptr) {
-            DestroyWindow(handle_);
-        }
-    }
-
-    NativeWindow(const NativeWindow &) = delete;
-    NativeWindow &operator=(const NativeWindow &) = delete;
-
-    bool create(const wchar_t *title, DWORD style, int width, int height,
-        bool visible)
-    {
-        if (!ensureClassRegistered()) {
-            return false;
-        }
-        handle_ = CreateWindowExW(WS_EX_TOOLWINDOW, className().c_str(), title,
-            style, 100, 100, width, height, nullptr, nullptr,
-            GetModuleHandleW(nullptr), nullptr);
-        if (handle_ == nullptr) {
-            return false;
-        }
-        if (visible) {
-            ShowWindow(handle_, SW_SHOWNA);
-            UpdateWindow(handle_);
-        }
-        return true;
-    }
-
-    HWND handle() const { return handle_; }
-
-private:
-    static const std::wstring &className()
-    {
-        static const std::wstring name = []
-        {
-            std::wstring result = L"BugshotWindowCaptureTest_";
-            result += std::to_wstring(GetCurrentProcessId());
-            return result;
-        }();
-        return name;
-    }
-
-    static LRESULT CALLBACK windowProc(HWND window, UINT message,
-        WPARAM wParam, LPARAM lParam)
-    {
-        if (message == WM_ERASEBKGND) {
-            HDC dc = reinterpret_cast<HDC>(wParam);
-            RECT rect {};
-            GetClientRect(window, &rect);
-            HBRUSH brush = CreateSolidBrush(RGB(32, 96, 128));
-            FillRect(dc, &rect, brush);
-            DeleteObject(brush);
-            return 1;
-        }
-        if (message == WM_PAINT) {
-            PAINTSTRUCT paint {};
-            HDC dc = BeginPaint(window, &paint);
-            RECT rect {};
-            GetClientRect(window, &rect);
-            HBRUSH brush = CreateSolidBrush(RGB(32, 96, 128));
-            FillRect(dc, &rect, brush);
-            DeleteObject(brush);
-            EndPaint(window, &paint);
-            return 0;
-        }
-        if (message == WM_PRINTCLIENT) {
-            HDC dc = reinterpret_cast<HDC>(wParam);
-            RECT rect {};
-            GetClientRect(window, &rect);
-            HBRUSH brush = CreateSolidBrush(RGB(32, 96, 128));
-            FillRect(dc, &rect, brush);
-            DeleteObject(brush);
-            return 0;
-        }
-        return DefWindowProcW(window, message, wParam, lParam);
-    }
-
-    static bool ensureClassRegistered()
-    {
-        static const bool registered = []
-        {
-            WNDCLASSW windowClass {};
-            windowClass.lpfnWndProc = &NativeWindow::windowProc;
-            windowClass.hInstance = GetModuleHandleW(nullptr);
-            windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            windowClass.lpszClassName = className().c_str();
-            if (RegisterClassW(&windowClass) != 0) {
-                return true;
-            }
-            return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-        }();
-        return registered;
-    }
-
-    HWND handle_ = nullptr;
-};
-
-QString createError(DWORD error)
-{
-    return QStringLiteral("CreateWindowExW failed with error %1.").arg(error);
-}
-
-} // namespace
 
 class WindowCaptureTests : public QObject {
     Q_OBJECT
@@ -131,16 +24,16 @@ void WindowCaptureTests::enumeratesOnlyVisibleTitledWindows()
     NativeWindow visible;
     QVERIFY2(visible.create(L"Bugshot capture test visible",
                  WS_OVERLAPPEDWINDOW, 320, 200, true),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
 
     NativeWindow hidden;
     QVERIFY2(hidden.create(L"Bugshot capture test hidden", WS_POPUP, 160,
                  120, false),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
 
     NativeWindow untitled;
     QVERIFY2(untitled.create(L"", WS_POPUP, 160, 120, true),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
 
     QCoreApplication::processEvents();
 
@@ -177,7 +70,7 @@ void WindowCaptureTests::capturesTopLevelWindow()
     NativeWindow window;
     QVERIFY2(window.create(L"Bugshot capture test window", WS_POPUP, 320,
                  200, true),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
     QCoreApplication::processEvents();
 
     const bugshot::platform::CaptureResult result
@@ -214,7 +107,7 @@ void WindowCaptureTests::rejectsDesktopMinimizedAndInvalidWindows()
     NativeWindow minimized;
     QVERIFY2(minimized.create(L"Bugshot capture test minimized",
                  WS_OVERLAPPEDWINDOW, 320, 200, true),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
     ShowWindow(minimized.handle(), SW_MINIMIZE);
     QCoreApplication::processEvents();
     QVERIFY2(IsIconic(minimized.handle()),
@@ -230,7 +123,7 @@ void WindowCaptureTests::rejectsDesktopMinimizedAndInvalidWindows()
     NativeWindow zeroArea;
     QVERIFY2(zeroArea.create(L"Bugshot capture test zero area", WS_POPUP,
                  1, 1, true),
-        qPrintable(createError(GetLastError())));
+        qPrintable(lastError()));
     SetWindowPos(zeroArea.handle(), nullptr, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     QCoreApplication::processEvents();
