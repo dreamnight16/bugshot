@@ -49,6 +49,8 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
+MSYS2 のプレフィックスを `PATH` に追加したシェルで `qt/scripts/package-windows.ps1` を実行すると、ポータブル フォルダーと zip（Qt DLL、プラグイン、MinGW/ICU ランタイムの閉包）を生成します。出力は `qt/dist/Bugshot/` と `qt/dist/Bugshot-0.1.0-win64-portable.zip` です。検証済み: 展開後に `PATH` を `C:\Windows\system32;C:\Windows` だけにしても、`--demo --screenshot` は終了コード 0 で 1650x1075 の PNG を書き出しました。
+
 `--demo` は合成キャプチャを読み込み、`--screenshot <path>` はウィンドウ画像を書き出して終了します。テストは座標変換、元に戻す/やり直し、不透明マスク、セッション検証、書き出し成果物、実デスクトップのキャプチャ、物理ピクセルでの範囲切り出し、メインウィンドウからのセッション保存、UIA スナップショットのシリアライズと実プローブを対象としています。ヘッドレス環境では offscreen プラグインを使います。
 
 既知の制限：異なる DPI が混在するマルチディスプレイ実機は未検証です。GDI キャプチャは保護されたコンテンツやハードウェア アクセラレーションされたコンテンツで黒い画像を返す場合があります。範囲選択のオーバーレイは通常のトップレベル ウィンドウで、排他的全画面アプリを覆えない場合があります。

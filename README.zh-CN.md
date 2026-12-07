@@ -49,6 +49,8 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
+在已把 MSYS2 前缀加入 `PATH` 的 shell 中运行 `qt/scripts/package-windows.ps1`，可生成便携目录与 zip（含 Qt DLL、插件以及 MinGW/ICU 运行库闭包）。脚本输出 `qt/dist/Bugshot/` 与 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已验证：将包解压后仅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 启动，`--demo --screenshot` 退出码 0，生成 1650x1075 PNG。
+
 `--demo` 加载合成截图；`--screenshot <path>` 写出窗口截图后退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获、物理像素选区裁剪，以及 UIA 快照序列化与真实探测。无显示环境使用 offscreen 平台插件。
 
 已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用。

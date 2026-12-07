@@ -29,6 +29,12 @@ Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic
 
 The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off.
 
+## Portable package
+
+With the MSYS2 prefix on `PATH`, run `qt/scripts/package-windows.ps1`. It installs the Release build into `qt/dist/Bugshot`, lets `windeployqt` add the Qt DLLs and plugins, then walks PE imports with `objdump -p` and copies the non-Qt runtime (MinGW, ICU, glib, harfbuzz, and their dependencies) next to the executable. The result is zipped as `qt/dist/Bugshot-0.1.0-win64-portable.zip`.
+
+The checked package contained 43 files and was 35,786,408 bytes zipped. Extracted to a clean directory and launched with `PATH` set to `C:\Windows\system32;C:\Windows`, `bugshot_qt.exe --demo --screenshot portable.png` exited 0 and wrote a 1650x1075 PNG.
+
 ## Capture path
 
 `captureDesktop()` enumerates monitors with `EnumDisplayMonitors`, then copies the virtual desktop into a 32-bit DIB with `BitBlt(..., SRCCOPY | CAPTUREBLT)`. `sliceForMonitor()` cuts each monitor's physical rectangle out of that image.

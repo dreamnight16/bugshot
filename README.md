@@ -49,6 +49,8 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
+To build a portable folder and zip (Qt DLLs, plugins, and the MinGW/ICU runtime closure), run `qt/scripts/package-windows.ps1` from a shell with the MSYS2 prefix on `PATH`. The script writes `qt/dist/Bugshot/` and `qt/dist/Bugshot-0.1.0-win64-portable.zip`. The checked package was extracted and started with `PATH` limited to `C:\Windows\system32;C:\Windows`; `--demo --screenshot` exited 0 and wrote a 1650x1075 PNG.
+
 `--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, and UI Automation snapshot round-trip plus a live probe. Headless runs use the offscreen platform plugin.
 
 Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps.
