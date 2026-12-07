@@ -20,12 +20,19 @@ set(BUGSHOT_CORE_SOURCES
     src/infra/session_store.cpp
 )
 if(WIN32)
-    list(APPEND BUGSHOT_CORE_SOURCES src/platform/win/screen_capture.cpp)
+    list(APPEND BUGSHOT_CORE_SOURCES
+        src/platform/win/screen_capture.cpp
+        src/platform/win/window_capture.cpp
+        src/platform/win/uia_probe.cpp
+    )
 endif()
 
 add_library(bugshot_core STATIC ${BUGSHOT_CORE_SOURCES})
 target_include_directories(bugshot_core PUBLIC src)
 target_link_libraries(bugshot_core PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets)
+if(WIN32)
+    target_link_libraries(bugshot_core PRIVATE ole32 oleaut32 uuid user32 gdi32 dwmapi)
+endif()
 target_compile_definitions(bugshot_core PUBLIC BUGSHOT_VERSION="${PROJECT_VERSION}")
 if(MSVC)
     target_compile_options(bugshot_core PRIVATE /W4 /permissive-)

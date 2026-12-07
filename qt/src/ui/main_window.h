@@ -44,6 +44,7 @@ private:
     void syncToolButtons();
     void syncInspector();
 
+    void probeAutomation();
     void saveSessionToDisk();
     void openLatestSession();
     void exportBundle();
@@ -61,6 +62,7 @@ private:
     QLabel *sizeLabel_ = nullptr;
     QLabel *marksLabel_ = nullptr;
     QLabel *selectionLabel_ = nullptr;
+    QLabel *uiaLabel_ = nullptr;
     QLabel *statusLabel_ = nullptr;
     QLineEdit *noteEdit_ = nullptr;
     QAction *deleteAction_ = nullptr;

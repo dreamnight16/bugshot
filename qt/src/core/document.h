@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/annotation.h"
+#include "core/uia_snapshot.h"
 
 #include <QImage>
 #include <QList>
@@ -36,6 +37,11 @@ public:
     int nextPinNumber() const;
     int annotationAt(const QPointF &imagePoint, qreal tolerance) const;
 
+    // Empty until a UI Automation probe succeeds for the current screenshot.
+    const UiaSnapshot &uiaSnapshot() const { return uia_; }
+    void setUiaSnapshot(const UiaSnapshot &snapshot);
+    void clearUiaSnapshot();
+
 signals:
     void imageChanged();
     void contentChanged();
@@ -44,6 +50,7 @@ signals:
 private:
     QImage image_;
     QList<Annotation> annotations_;
+    UiaSnapshot uia_;
     int selectedIndex_ = -1;
 };
 

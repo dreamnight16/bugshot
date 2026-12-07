@@ -5,6 +5,7 @@
 #include "core/geometry.h"
 #include "infra/session_store.h"
 #include "platform/win/screen_capture.h"
+#include "platform/win/uia_probe.h"
 #include "ui/canvas_widget.h"
 #include "ui/capture_overlay.h"
 #include "ui/icons.h"
@@ -32,6 +33,7 @@
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QToolButton>
 #include <QUndoStack>
 #include <QVBoxLayout>
@@ -152,6 +154,11 @@ void MainWindow::buildUi()
     region->setToolTip(QStringLiteral("Drag a region on any display"));
     connect(region, &QPushButton::clicked, this, &MainWindow::beginRegionCapture);
     headerLayout->addWidget(region);
+
+    auto *uia = new QPushButton(QStringLiteral("UIA"));
+    uia->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
+    connect(uia, &QPushButton::clicked, this, &MainWindow::probeAutomation);
+    headerLayout->addWidget(uia);
 
     auto *divider = new QFrame;
     divider->setFrameShape(QFrame::VLine);
@@ -289,6 +296,13 @@ void MainWindow::buildUi()
     selectionLabel_->setObjectName(QStringLiteral("Kicker"));
     selectionLabel_->setWordWrap(true);
     inspectorLayout->addWidget(selectionLabel_);
+
+    inspectorLayout->addSpacing(12);
+    inspectorLayout->addWidget(kicker(QStringLiteral("UI AUTOMATION")));
+    uiaLabel_ = new QLabel(QStringLiteral("NOT PROBED"));
+    uiaLabel_->setObjectName(QStringLiteral("Kicker"));
+    uiaLabel_->setWordWrap(true);
+    inspectorLayout->addWidget(uiaLabel_);
 
     inspectorLayout->addStretch(1);
     inspectorLayout->addWidget(rule());
@@ -470,6 +484,40 @@ void MainWindow::syncInspector()
         selectionLabel_->setText(QStringLiteral("NO MARK SELECTED"));
     }
     loadingNote_ = false;
+
+    const UiaSnapshot &uia = document_.uiaSnapshot();
+    if (uia.available) {
+        const QString suffix = uia.truncated ? QStringLiteral(" · TRUNCATED") : QString();
+        uiaLabel_->setText(QStringLiteral("%1\n%2 NODES · %3 MS%4")
+                               .arg(uia.windowTitle.isEmpty() ? QStringLiteral("(untitled)")
+                                                            : uia.windowTitle)
+                               .arg(uia.nodeCount())
+                               .arg(uia.elapsedMs)
+                               .arg(suffix));
+    } else {
+        uiaLabel_->setText(QStringLiteral("NOT PROBED"));
+    }
+}
+
+void MainWindow::probeAutomation()
+{
+#ifdef Q_OS_WIN
+    setStatus(QStringLiteral("UI Automation: focus the target window within 3 seconds."));
+    QTimer::singleShot(3000, this, [this] {
+        const UiaSnapshot snapshot = platform::probeForegroundWindow();
+        if (!snapshot.available) {
+            setStatus(QStringLiteral("UI Automation failed: %1").arg(snapshot.error));
+            return;
+        }
+        document_.setUiaSnapshot(snapshot);
+        setStatus(QStringLiteral("UI Automation: %1 nodes from \"%2\" in %3 ms.")
+                      .arg(snapshot.nodeCount())
+                      .arg(snapshot.windowTitle)
+                      .arg(snapshot.elapsedMs));
+    });
+#else
+    setStatus(QStringLiteral("UI Automation is only implemented on Windows."));
+#endif
 }
 
 void MainWindow::addAnnotation(const Annotation &annotation)

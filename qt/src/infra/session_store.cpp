@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace bugshot::infra {
 namespace {
@@ -45,6 +46,94 @@ QString oneLine(QString text)
     text.replace(QLatin1Char('\r'), QLatin1Char(' '));
     text.replace(QLatin1Char('\n'), QLatin1Char(' '));
     return text.trimmed();
+}
+
+QJsonArray boundsToJson(const QRect &rect)
+{
+    return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
+}
+
+QRect boundsFromJson(const QJsonValue &value)
+{
+    const QJsonArray parts = value.toArray();
+    if (parts.size() != 4)
+        return {};
+    return QRect(parts.at(0).toInt(), parts.at(1).toInt(), parts.at(2).toInt(),
+                 parts.at(3).toInt());
+}
+
+QJsonObject uiaNodeToJson(const UiaNode &node)
+{
+    QJsonObject item;
+    item.insert("name", node.name.left(4096));
+    item.insert("controlType", node.controlType.left(256));
+    item.insert("automationId", node.automationId.left(1024));
+    item.insert("className", node.className.left(1024));
+    item.insert("bounds", boundsToJson(node.bounds));
+    QJsonArray children;
+    for (const UiaNode &child : node.children)
+        children.append(uiaNodeToJson(child));
+    if (!children.isEmpty())
+        item.insert("children", children);
+    return item;
+}
+
+bool parseUiaNode(const QJsonObject &object, UiaNode *node, int depth, int *budget, QString *error)
+{
+    if (depth > 8 || *budget <= 0) {
+        if (error)
+            *error = QStringLiteral("UI Automation tree is too deep or too large.");
+        return false;
+    }
+    --(*budget);
+    node->name = object.value("name").toString().left(4096);
+    node->controlType = object.value("controlType").toString().left(256);
+    node->automationId = object.value("automationId").toString().left(1024);
+    node->className = object.value("className").toString().left(1024);
+    node->bounds = boundsFromJson(object.value("bounds"));
+    const QJsonArray children = object.value("children").toArray();
+    for (const QJsonValue &value : children) {
+        UiaNode child;
+        if (!parseUiaNode(value.toObject(), &child, depth + 1, budget, error))
+            return false;
+        node->children.push_back(std::move(child));
+    }
+    return true;
+}
+
+QJsonObject uiaSnapshotToJson(const UiaSnapshot &snapshot)
+{
+    QJsonObject automation;
+    automation.insert("windowTitle", snapshot.windowTitle.left(1024));
+    automation.insert("windowBounds", boundsToJson(snapshot.windowBounds));
+    automation.insert("elapsedMs", static_cast<double>(snapshot.elapsedMs));
+    automation.insert("truncated", snapshot.truncated);
+    QJsonArray roots;
+    for (const UiaNode &root : snapshot.roots)
+        roots.append(uiaNodeToJson(root));
+    automation.insert("roots", roots);
+    return automation;
+}
+
+bool uiaSnapshotFromJson(const QJsonValue &value, UiaSnapshot *snapshot, QString *error)
+{
+    if (!value.isObject())
+        return true;
+    const QJsonObject automation = value.toObject();
+    snapshot->windowTitle = automation.value("windowTitle").toString().left(1024);
+    snapshot->windowBounds = boundsFromJson(automation.value("windowBounds"));
+    snapshot->elapsedMs = static_cast<qint64>(automation.value("elapsedMs").toDouble());
+    snapshot->truncated = automation.value("truncated").toBool();
+    int budget = 2000;
+    const QJsonArray roots = automation.value("roots").toArray();
+    for (const QJsonValue &rootValue : roots) {
+        UiaNode node;
+        if (!parseUiaNode(rootValue.toObject(), &node, 1, &budget, error))
+            return false;
+        snapshot->roots.push_back(std::move(node));
+    }
+    snapshot->available = true;
+    return true;
 }
 
 bool writeBytes(const QString &path, const QByteArray &bytes, QString *error)
@@ -189,6 +278,8 @@ QJsonObject documentToJson(const Document &document, const QString &source,
         annotations.append(item);
     }
     root.insert("annotations", annotations);
+    if (document.uiaSnapshot().available)
+        root.insert("automation", uiaSnapshotToJson(document.uiaSnapshot()));
     return root;
 }
 
@@ -218,6 +309,40 @@ QString documentToMarkdown(const Document &document, const QString &source,
         markdown += QStringLiteral("- Points: %1\n").arg(points.join(QStringLiteral(", ")));
         if (!annotation.comment.trimmed().isEmpty())
             markdown += QStringLiteral("- Note: %1\n").arg(oneLine(annotation.comment));
+        markdown += QLatin1Char('\n');
+    }
+
+    const UiaSnapshot &uia = document.uiaSnapshot();
+    if (uia.available) {
+        markdown += QStringLiteral("## UI Automation\n\n");
+        markdown += QStringLiteral("- Window: %1\n").arg(oneLine(uia.windowTitle));
+        markdown += QStringLiteral("- Window bounds: %1, %2, %3 x %4\n")
+                        .arg(uia.windowBounds.x())
+                        .arg(uia.windowBounds.y())
+                        .arg(uia.windowBounds.width())
+                        .arg(uia.windowBounds.height());
+        markdown += QStringLiteral("- Probe time: %1 ms\n").arg(uia.elapsedMs);
+        if (uia.truncated)
+            markdown += QStringLiteral("- Truncated: the tree exceeded the probe limits\n");
+        markdown += QLatin1Char('\n');
+        std::function<void(const std::vector<UiaNode> &, int)> appendNodes =
+            [&](const std::vector<UiaNode> &nodes, int depth) {
+                for (const UiaNode &node : nodes) {
+                    QString label = QStringLiteral("%1 \"%2\"")
+                                        .arg(node.controlType, oneLine(node.name));
+                    if (!node.automationId.isEmpty())
+                        label += QStringLiteral(" #%1").arg(node.automationId);
+                    markdown += QString(depth * 2, QLatin1Char(' '))
+                                + QStringLiteral("- %1 [%2, %3, %4 x %5]\n")
+                                      .arg(label)
+                                      .arg(node.bounds.x())
+                                      .arg(node.bounds.y())
+                                      .arg(node.bounds.width())
+                                      .arg(node.bounds.height());
+                    appendNodes(node.children, depth + 1);
+                }
+            };
+        appendNodes(uia.roots, 0);
         markdown += QLatin1Char('\n');
     }
     return markdown;
@@ -331,9 +456,15 @@ bool loadSession(const QString &directory, Document *document, QString *source, 
         annotations.append(annotation);
     }
 
+    UiaSnapshot uia;
+    if (!uiaSnapshotFromJson(root.value("automation"), &uia, error))
+        return false;
+
     document->setImage(image);
     for (const Annotation &annotation : annotations)
         document->addAnnotation(annotation);
+    if (uia.available)
+        document->setUiaSnapshot(uia);
     if (source)
         *source = root.value("source").toString();
     return true;

@@ -8,9 +8,11 @@
 #include "ui/main_window.h"
 #ifdef Q_OS_WIN
 #include "platform/win/screen_capture.h"
+#include "platform/win/uia_probe.h"
 #endif
 
 #include <QApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -47,6 +49,8 @@ private slots:
     void commandsUndoRedo();
     void redactionIsOpaque();
     void sessionRoundTrip();
+    void uiaSnapshotRoundTrip();
+    void uiaProbeReturnsTreeOrError();
     void sessionRejectsTamperedHash();
     void sessionRejectsEscapingImage();
     void bundleWritesAllArtifacts();
@@ -178,6 +182,89 @@ void BugshotTests::sessionRoundTrip()
     QCOMPARE(loaded.annotations().at(0).type, AnnotationType::Arrow);
     QCOMPARE(loaded.annotations().at(0).comment, QStringLiteral("Arrow note"));
     QCOMPARE(source, QStringLiteral("unit test"));
+}
+
+void BugshotTests::uiaSnapshotRoundTrip()
+{
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+
+    Document document;
+    document.setImage(blankImage(QSize(96, 64)));
+
+    UiaSnapshot snapshot;
+    snapshot.available = true;
+    snapshot.windowTitle = QStringLiteral("Orbit support console — 東京");
+    snapshot.windowBounds = QRect(10, 20, 1280, 800);
+    snapshot.elapsedMs = 42;
+    snapshot.truncated = true;
+
+    UiaNode window;
+    window.name = QStringLiteral("Orbit");
+    window.controlType = QStringLiteral("Window");
+    window.automationId = QStringLiteral("main-window");
+    window.className = QStringLiteral("OrbitWindow");
+    window.bounds = snapshot.windowBounds;
+
+    UiaNode button;
+    button.name = QStringLiteral("Retry export");
+    button.controlType = QStringLiteral("Button");
+    button.automationId = QStringLiteral("retry-export");
+    button.className = QStringLiteral("Button");
+    button.bounds = QRect(974, 590, 180, 48);
+    UiaNode text;
+    text.name = QStringLiteral("Export fails at 125% scale");
+    text.controlType = QStringLiteral("Text");
+    text.bounds = QRect(980, 122, 260, 62);
+    button.children.push_back(text);
+    window.children.push_back(button);
+    snapshot.roots.push_back(window);
+    document.setUiaSnapshot(snapshot);
+
+    const QString directory = temporary.filePath(QStringLiteral("session"));
+    QString error;
+    QVERIFY2(infra::saveSessionTo(document, directory, QStringLiteral("uia test"), &error),
+             qPrintable(error));
+
+    Document loaded;
+    QVERIFY2(infra::loadSession(directory, &loaded, nullptr, &error), qPrintable(error));
+    const UiaSnapshot &restored = loaded.uiaSnapshot();
+    QVERIFY(restored.available);
+    QCOMPARE(restored.windowTitle, snapshot.windowTitle);
+    QCOMPARE(restored.windowBounds, snapshot.windowBounds);
+    QCOMPARE(restored.elapsedMs, snapshot.elapsedMs);
+    QVERIFY(restored.truncated);
+    QCOMPARE(restored.nodeCount(), 3);
+    QCOMPARE(restored.roots.at(0).children.at(0).automationId, QStringLiteral("retry-export"));
+    QCOMPARE(restored.roots.at(0).children.at(0).children.at(0).name,
+             QStringLiteral("Export fails at 125% scale"));
+
+    const QString markdown = infra::documentToMarkdown(loaded, QStringLiteral("uia test"),
+                                                       QDateTime::currentDateTime(),
+                                                       QStringLiteral("capture.png"));
+    QVERIFY(markdown.contains(QStringLiteral("## UI Automation")));
+    QVERIFY(markdown.contains(QStringLiteral("Retry export")));
+    QVERIFY(markdown.contains(QStringLiteral("#retry-export")));
+
+    loaded.setImage(blankImage(QSize(32, 32)));
+    QVERIFY(!loaded.uiaSnapshot().available);
+}
+
+void BugshotTests::uiaProbeReturnsTreeOrError()
+{
+#ifdef Q_OS_WIN
+    const UiaSnapshot snapshot = platform::probeForegroundWindow(2, 50);
+    if (!snapshot.available) {
+        QSKIP(qPrintable(QStringLiteral("UI Automation unavailable in this session: %1")
+                             .arg(snapshot.error)));
+    }
+    QVERIFY(snapshot.available);
+    QVERIFY(snapshot.nodeCount() <= 50);
+    QVERIFY(!snapshot.truncated || snapshot.nodeCount() == 50);
+    QVERIFY(snapshot.elapsedMs >= 0);
+#else
+    QSKIP("UI Automation is implemented for Windows only.");
+#endif
 }
 
 void BugshotTests::sessionRejectsTamperedHash()
@@ -364,5 +451,22 @@ void BugshotTests::mainWindowSavesDemoSession()
     QDir(root).removeRecursively();
 }
 
-QTEST_MAIN(BugshotTests)
+#ifdef Q_OS_WIN
+extern int runWindowCaptureTests(int argc, char **argv);
+#endif
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    int status = 0;
+    {
+        BugshotTests tests;
+        status |= QTest::qExec(&tests, argc, argv);
+    }
+#ifdef Q_OS_WIN
+    status |= runWindowCaptureTests(argc, argv);
+#endif
+    return status;
+}
+
 #include "test_bugshot.moc"

@@ -60,8 +60,23 @@ void Document::setImage(const QImage &image)
 {
     image_ = image;
     annotations_.clear();
+    uia_ = UiaSnapshot{};
     setSelectedIndex(-1);
     emit imageChanged();
+    emit contentChanged();
+}
+
+void Document::setUiaSnapshot(const UiaSnapshot &snapshot)
+{
+    uia_ = snapshot;
+    emit contentChanged();
+}
+
+void Document::clearUiaSnapshot()
+{
+    if (!uia_.available && uia_.roots.empty())
+        return;
+    uia_ = UiaSnapshot{};
     emit contentChanged();
 }
 
