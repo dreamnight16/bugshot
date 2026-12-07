@@ -181,6 +181,19 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 QScrollBar:horizontal { background:@SURFACE_2@; height:10px; margin:0; }
 QScrollBar::handle:horizontal { background:@LINE_STRONG@; min-width:28px; border-radius:5px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width:0; }
+QWidget#SessionLibraryPage { background:@BG@; }
+QLabel#LibraryTitle { color:@INK@; font-family:@DISPLAY_FAMILY@; font-size:26px; }
+QLabel#LibraryEmptyTitle { color:@INK@; font-family:@DISPLAY_FAMILY@; font-size:20px; }
+QFrame#LibraryList, QFrame#LibraryDetail { background:@SURFACE@; border:@EDGE@ solid @LINE_STRONG@; }
+QTreeWidget { background:transparent; border:none; color:@INK@; outline:0; }
+QTreeWidget::item { min-height:44px; border-bottom:1px solid @LINE@; padding:0 6px; }
+QTreeWidget::item:selected { background:@FOCUS@; color:@INK@; }
+QHeaderView::section { background:@SURFACE_2@; color:@MUTED@; border:none; border-bottom:@EDGE@ solid @LINE_STRONG@; padding:8px 6px; font-family:@MONO_FAMILY@; font-size:@META_SIZE@; font-weight:600; }
+QLabel#Preview { background:@SURFACE_2@; border:@EDGE@ solid @LINE@; color:@MUTED@; }
+QFrame#ConfirmPanel { background:@SURFACE_2@; border:@EDGE@ solid @CORAL@; }
+QLabel#DangerText { color:@CORAL@; }
+QPushButton#Danger { background:@CORAL@; border-color:@INK@; color:@INK@; font-weight:700; }
+QPushButton#Danger:hover { background:@SURFACE@; border-color:@INK@; }
 )QSS");
 
     const auto set = [&css](const char *placeholder, const QString &value) {
@@ -195,6 +208,7 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width:0; }
     set("@PRIMARY_DEEP@", cssColor("--ref-blue-deep"));
     set("@ON_PRIMARY@", cssColor("--sys-on-primary"));
     set("@FOCUS@", cssColor("--sys-focus"));
+    set("@CORAL@", cssColor("--ref-coral"));
     set("@LINE@", cssColor("--sys-line"));
     set("@LINE_STRONG@", cssColor("--sys-line-strong"));
     set("@EDGE@", border);

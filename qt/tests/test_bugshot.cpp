@@ -9,6 +9,7 @@
 #include "ui/dndl_style.h"
 #include "ui/icons.h"
 #include "ui/main_window.h"
+#include "ui/session_library.h"
 #include "ui/uia_probe_runner.h"
 #ifdef Q_OS_WIN
 #include "platform/win/screen_capture.h"
@@ -31,9 +32,11 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QSignalSpy>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 #include <QThread>
 #include <QToolButton>
 #include <QUndoStack>
@@ -93,6 +96,10 @@ private slots:
     void applicationIconReadsOnDarkSurfaces();
     void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
+    void sessionLibraryListsSessions();
+    void sessionLibraryConfirmsDeletion();
+    void sessionLibraryOpensSelection();
+    void mainWindowSessionLibrary();
     void viewTransformKeepsAnchorAndBounds();
     void canvasMapsMarksThroughTheView();
     void mainWindowKeyboardView();
@@ -662,6 +669,7 @@ void BugshotTests::keyboardPathsAreLabelled()
     const QList<QKeySequence> expected = {
         QKeySequence(QStringLiteral("Ctrl+S")),
         QKeySequence(QStringLiteral("Ctrl+O")),
+        QKeySequence(QStringLiteral("Ctrl+L")),
         QKeySequence(QStringLiteral("Ctrl+Shift+E")),
         QKeySequence(QStringLiteral("Ctrl+Shift+1")),
         QKeySequence(QStringLiteral("Ctrl+Shift+2")),
@@ -719,6 +727,215 @@ void BugshotTests::mainWindowSavesDemoSession()
     QCOMPARE(loaded.image().size(), QSize(1280, 800));
     QCOMPARE(loaded.annotationCount(), 5);
     QCOMPARE(source, QStringLiteral("Demo · Orbit support console"));
+    QDir(root).removeRecursively();
+}
+
+void BugshotTests::sessionLibraryListsSessions()
+{
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(QStringLiteral("sessions"));
+    QVERIFY(QDir().mkpath(root));
+
+    const auto save = [&](const QString &name, const QSize &size, const QDateTime &createdAt,
+                          int marks) {
+        Document document;
+        document.setImage(blankImage(size));
+        document.setCreatedAt(createdAt);
+        for (int i = 0; i < marks; ++i) {
+            Annotation mark;
+            mark.type = AnnotationType::Rectangle;
+            mark.points = {QPointF(2 + i, 2), QPointF(30 + i, 24)};
+            mark.comment = QStringLiteral("mark %1").arg(i + 1);
+            document.addAnnotation(mark);
+        }
+        QString error;
+        return infra::saveSessionTo(document, root + QLatin1Char('/') + name, name, &error);
+    };
+
+    QVERIFY(save(QStringLiteral("older"), QSize(80, 40),
+                 QDateTime(QDate(2026, 1, 1), QTime(12, 0)), 1));
+    QVERIFY(save(QStringLiteral("newer"), QSize(120, 60),
+                 QDateTime(QDate(2026, 2, 1), QTime(12, 0)), 2));
+
+    QVERIFY(QDir().mkpath(root + QStringLiteral("/broken")));
+    QFile broken(root + QStringLiteral("/broken/session.json"));
+    QVERIFY(broken.open(QIODevice::WriteOnly));
+    broken.write("{ not json");
+    broken.close();
+    QVERIFY(QDir().mkpath(root + QStringLiteral("/empty")));
+
+    QString error;
+    const QVector<infra::SessionEntry> entries = infra::listSessions(root, &error);
+    QCOMPARE(entries.size(), 4);
+    QCOMPARE(entries.at(0).name, QStringLiteral("newer"));
+    QVERIFY(!entries.at(0).corrupt);
+    QCOMPARE(entries.at(0).imageSize, QSize(120, 60));
+    QCOMPARE(entries.at(0).markCount, 2);
+    QCOMPARE(entries.at(1).name, QStringLiteral("older"));
+    int corrupt = 0;
+    for (const infra::SessionEntry &entry : entries) {
+        if (entry.corrupt) {
+            ++corrupt;
+            QVERIFY(!entry.error.isEmpty());
+            QVERIFY(entry.imagePath.isEmpty());
+        }
+    }
+    QCOMPARE(corrupt, 2);
+
+    const QString outside = temporary.filePath(QStringLiteral("outside"));
+    Document outsideDocument;
+    outsideDocument.setImage(blankImage(QSize(32, 32)));
+    QVERIFY2(infra::saveSessionTo(outsideDocument, outside, QStringLiteral("outside"),
+                                  &error),
+             qPrintable(error));
+    QVERIFY(!infra::deleteSession(root, outside, &error));
+    QVERIFY(QDir(outside).exists());
+    QVERIFY(!infra::deleteSession(root, root + QStringLiteral("/../outside"), &error));
+    QVERIFY(QDir(outside).exists());
+    QVERIFY(!infra::deleteSession(root, root + QStringLiteral("/newer/../older"), &error));
+    QVERIFY(QDir(root + QStringLiteral("/older")).exists());
+    QVERIFY2(infra::deleteSession(root, root + QStringLiteral("/older"), &error),
+             qPrintable(error));
+    QVERIFY(!QDir(root + QStringLiteral("/older")).exists());
+}
+
+void BugshotTests::sessionLibraryConfirmsDeletion()
+{
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(QStringLiteral("sessions"));
+    QVERIFY(QDir().mkpath(root));
+    const QString session = root + QStringLiteral("/only");
+    Document document;
+    document.setImage(blankImage(QSize(64, 48)));
+    QString error;
+    QVERIFY2(infra::saveSessionTo(document, session, QStringLiteral("only"), &error),
+             qPrintable(error));
+
+    SessionLibrary library(root);
+    library.resize(1000, 620);
+    library.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&library));
+
+    auto *tree = library.findChild<QTreeWidget *>(QStringLiteral("SessionTree"));
+    QVERIFY(tree != nullptr);
+    QCOMPARE(tree->topLevelItemCount(), 1);
+    tree->setCurrentItem(tree->topLevelItem(0));
+
+    auto *deleteButton = library.findChild<QPushButton *>(QStringLiteral("Danger"));
+    auto *confirmPanel = library.findChild<QWidget *>(QStringLiteral("ConfirmPanel"));
+    auto *cancelButton = library.findChild<QPushButton *>(QStringLiteral("CancelDeleteButton"));
+    auto *confirmDelete =
+        library.findChild<QPushButton *>(QStringLiteral("ConfirmDeleteButton"));
+    QVERIFY(deleteButton != nullptr);
+    QVERIFY(confirmPanel != nullptr);
+    QVERIFY(cancelButton != nullptr);
+    QVERIFY(confirmDelete != nullptr);
+    QVERIFY(deleteButton->isEnabled());
+
+    deleteButton->click();
+    QVERIFY(confirmPanel->isVisible());
+    QVERIFY(QDir(session).exists());
+    cancelButton->click();
+    QVERIFY(!confirmPanel->isVisible());
+    QVERIFY(QDir(session).exists());
+
+    deleteButton->click();
+    QVERIFY(confirmPanel->isVisible());
+    QVERIFY(confirmDelete->isVisible());
+    confirmDelete->click();
+    QVERIFY(!QDir(session).exists());
+    QCOMPARE(tree->topLevelItemCount(), 0);
+    auto *stack = library.findChild<QStackedWidget *>(QStringLiteral("LibraryStack"));
+    QVERIFY(stack != nullptr);
+    QCOMPARE(stack->currentIndex(), 1);
+}
+
+void BugshotTests::sessionLibraryOpensSelection()
+{
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(QStringLiteral("sessions"));
+    QVERIFY(QDir().mkpath(root));
+    const QString session = root + QStringLiteral("/only");
+    Document document;
+    document.setImage(blankImage(QSize(64, 48)));
+    QString error;
+    QVERIFY2(infra::saveSessionTo(document, session, QStringLiteral("only"), &error),
+             qPrintable(error));
+
+    SessionLibrary library(root);
+    library.resize(1000, 620);
+    library.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&library));
+    auto *tree = library.findChild<QTreeWidget *>(QStringLiteral("SessionTree"));
+    QVERIFY(tree != nullptr);
+    tree->setCurrentItem(tree->topLevelItem(0));
+
+    QPushButton *openButton = nullptr;
+    const auto buttons = library.findChildren<QPushButton *>();
+    for (QPushButton *button : buttons) {
+        if (button->text() == QStringLiteral("OPEN")) {
+            openButton = button;
+            break;
+        }
+    }
+    QVERIFY(openButton != nullptr);
+    QSignalSpy spy(&library, &SessionLibrary::openRequested);
+    openButton->click();
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.takeFirst().at(0).toString(), session);
+}
+
+void BugshotTests::mainWindowSessionLibrary()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString root = infra::sessionsRoot();
+    QDir(root).removeRecursively();
+
+    MainWindow window(nullptr, false, false);
+    window.resize(1200, 800);
+    window.loadDemoDocument();
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    QPushButton *save = nullptr;
+    const auto buttons = window.findChildren<QPushButton *>();
+    for (QPushButton *button : buttons) {
+        if (button->text() == QStringLiteral("SAVE")) {
+            save = button;
+            break;
+        }
+    }
+    QVERIFY(save != nullptr);
+    save->click();
+    QCOMPARE(QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
+
+    window.showSessionLibrary();
+    auto *stack = window.findChild<QStackedWidget *>(QStringLiteral("BodyStack"));
+    QVERIFY(stack != nullptr);
+    QCOMPARE(stack->currentWidget()->objectName(), QStringLiteral("SessionLibraryPage"));
+    auto *tree = window.findChild<QTreeWidget *>(QStringLiteral("SessionTree"));
+    QVERIFY(tree != nullptr);
+    QCOMPARE(tree->topLevelItemCount(), 1);
+    tree->setCurrentItem(tree->topLevelItem(0));
+
+    auto *library = window.findChild<SessionLibrary *>();
+    QVERIFY(library != nullptr);
+    QPushButton *openButton = nullptr;
+    const auto libraryButtons = library->findChildren<QPushButton *>();
+    for (QPushButton *button : libraryButtons) {
+        if (button->text() == QStringLiteral("OPEN")) {
+            openButton = button;
+            break;
+        }
+    }
+    QVERIFY(openButton != nullptr);
+    openButton->click();
+    QCOMPARE(stack->currentWidget()->objectName(), QStringLiteral("EditorPage"));
+    QCOMPARE(window.document().image().size(), QSize(1280, 800));
+    QCOMPARE(window.document().annotationCount(), 5);
     QDir(root).removeRecursively();
 }
 

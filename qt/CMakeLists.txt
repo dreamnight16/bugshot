@@ -62,6 +62,7 @@ add_library(bugshot_ui STATIC
     src/ui/capture_overlay.cpp
     src/ui/dndl_style.cpp
     src/ui/icons.cpp
+    src/ui/session_library.cpp
     src/ui/uia_probe_runner.cpp
     src/ui/window_capture_runner.cpp
 )

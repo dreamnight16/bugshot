@@ -2,7 +2,9 @@
 
 #include <QDateTime>
 #include <QJsonObject>
+#include <QSize>
 #include <QString>
+#include <QVector>
 
 class QImage;
 
@@ -24,6 +26,25 @@ QJsonObject documentToJson(const Document &document, const QString &source,
                            const QDateTime &createdAt);
 QString documentToMarkdown(const Document &document, const QString &source,
                            const QDateTime &createdAt, const QString &imageFileName);
+
+struct SessionEntry {
+    QString directory;
+    QString name;
+    QString title;
+    QDateTime capturedAt;
+    QSize imageSize;
+    int markCount = 0;
+    bool corrupt = false;
+    QString error;
+    QString imagePath;
+};
+
+// Lists immediate subdirectories of root, newest first. A folder whose
+// session.json cannot be read is kept and marked corrupt so it can be removed.
+QVector<SessionEntry> listSessions(const QString &root, QString *error = nullptr);
+
+// Deletes one immediate child directory of root after re-resolving both paths.
+bool deleteSession(const QString &root, const QString &directory, QString *error = nullptr);
 
 // Writes capture.png and session.json into directory, replacing existing files.
 bool saveSessionTo(const Document &document, const QString &directory, const QString &source,

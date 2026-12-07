@@ -109,12 +109,16 @@ int main(int argc, char *argv[])
         QStringLiteral("pan"),
         QStringLiteral("Pan the canvas by X,Y widget pixels after the view is applied."),
         QStringLiteral("X,Y"));
+    QCommandLineOption libraryOption(
+        QStringLiteral("library"),
+        QStringLiteral("Open the saved-session library after startup, for UI review."));
     parser.addOption(demoOption);
     parser.addOption(screenshotOption);
     parser.addOption(sizeOption);
     parser.addOption(noTrayOption);
     parser.addOption(viewOption);
     parser.addOption(panOption);
+    parser.addOption(libraryOption);
     parser.process(application);
 
     QApplication::setWindowIcon(bugshot::ui::applicationIcon());
@@ -204,6 +208,10 @@ int main(int argc, char *argv[])
     if (parser.isSet(demoOption))
         window.loadDemoDocument();
     window.show();
+
+    if (parser.isSet(libraryOption)) {
+        QTimer::singleShot(60, &window, [&window] { window.showSessionLibrary(); });
+    }
 
     if (viewPercent >= 0.0 || !viewPan.isNull()) {
         // The canvas gets its final size from the show/layout pass, so the view is

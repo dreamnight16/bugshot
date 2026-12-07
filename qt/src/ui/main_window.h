@@ -15,6 +15,7 @@ class QLineEdit;
 class QMenu;
 class QPointF;
 class QPushButton;
+class QStackedWidget;
 class QSystemTrayIcon;
 class QToolButton;
 class QUndoStack;
@@ -22,6 +23,7 @@ class QUndoStack;
 namespace bugshot {
 
 class CaptureOverlay;
+class SessionLibrary;
 class UiaProbeRunner;
 class WindowCaptureRunner;
 
@@ -35,6 +37,7 @@ public:
     explicit MainWindow(QWidget *parent = nullptr, bool trayEnabled = true,
                         bool trayAvailable = systemTrayAvailable());
     void loadDemoDocument();
+    void showSessionLibrary();
     void showFromTray();
     // zoomPercent <= 0 fits the image; pan is in widget pixels after zoom.
     void setInitialView(qreal zoomPercent, const QPointF &pan);
@@ -73,6 +76,8 @@ private:
     void probeAutomation();
     void saveSessionToDisk();
     void openLatestSession();
+    void openSessionFromLibrary(const QString &directory);
+    void hideSessionLibrary();
     void exportBundle();
     void copyMarkdown();
     void setStatus(const QString &text);
@@ -80,6 +85,10 @@ private:
     Document document_;
     QUndoStack *undoStack_ = nullptr;
     CanvasWidget *canvas_ = nullptr;
+    QStackedWidget *bodyStack_ = nullptr;
+    QWidget *editorPage_ = nullptr;
+    SessionLibrary *library_ = nullptr;
+    QLabel *shortcutsLabel_ = nullptr;
     QButtonGroup *toolGroup_ = nullptr;
     QVector<QToolButton *> toolButtons_;
     QVector<QPointer<CaptureOverlay>> overlays_;

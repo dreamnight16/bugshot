@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -225,6 +226,59 @@ bool parseAnnotation(const QJsonObject &object, const QSize &imageSize, Annotati
     return true;
 }
 
+QDateTime parseCreatedAt(const QString &text)
+{
+    QDateTime createdAt = QDateTime::fromString(text, Qt::ISODateWithMs);
+    if (!createdAt.isValid())
+        createdAt = QDateTime::fromString(text, Qt::ISODate);
+    return createdAt;
+}
+
+QString safeImagePath(const QString &directory, const QString &imageFile, QString *error)
+{
+    if (imageFile.isEmpty() || QDir::isAbsolutePath(imageFile)
+        || imageFile.contains(QStringLiteral(".."))) {
+        if (error)
+            *error = QStringLiteral("Session image path escapes its directory.");
+        return {};
+    }
+    const QString imagePath = QDir(directory).filePath(imageFile);
+    const QFileInfo imageInfoFile(imagePath);
+    const QString canonicalDirectory = QFileInfo(directory).canonicalFilePath();
+    const QString canonicalImage = imageInfoFile.canonicalFilePath();
+    if (canonicalDirectory.isEmpty() || canonicalImage.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("Capture.png is missing.");
+        return {};
+    }
+    const QString relative = QDir(canonicalDirectory).relativeFilePath(canonicalImage);
+    if (relative.startsWith(QStringLiteral("..")) || QDir::isAbsolutePath(relative)) {
+        if (error)
+            *error = QStringLiteral("Session image path escapes its directory.");
+        return {};
+    }
+    return canonicalImage;
+}
+
+bool samePath(const QString &left, const QString &right)
+{
+#ifdef Q_OS_WIN
+    return QString::compare(QDir::cleanPath(left), QDir::cleanPath(right), Qt::CaseInsensitive) == 0;
+#else
+    return QString::compare(QDir::cleanPath(left), QDir::cleanPath(right), Qt::CaseSensitive) == 0;
+#endif
+}
+
+QString entryTitle(const QString &source, const QString &fallback)
+{
+    QString title = source.simplified();
+    if (title.isEmpty())
+        title = fallback;
+    if (title.size() > 96)
+        title = title.left(95) + QChar(0x2026);
+    return title;
+}
+
 } // namespace
 
 QString sessionsRootPath()
@@ -413,30 +467,13 @@ bool loadSession(const QString &directory, Document *document, QString *source, 
         return false;
     }
 
-    const QString createdAtText = root.value("createdAt").toString();
-    QDateTime createdAt = QDateTime::fromString(createdAtText, Qt::ISODateWithMs);
-    if (!createdAt.isValid())
-        createdAt = QDateTime::fromString(createdAtText, Qt::ISODate);
+    QDateTime createdAt = parseCreatedAt(root.value("createdAt").toString());
 
     const QJsonObject imageInfo = root.value("image").toObject();
     const QString imageFile = root.value("imageFile").toString(QStringLiteral("capture.png"));
-    if (imageFile.isEmpty() || QDir::isAbsolutePath(imageFile)
-        || imageFile.contains(QStringLiteral(".."))) {
-        if (error)
-            *error = QStringLiteral("Session image path escapes its directory.");
+    const QString imagePath = safeImagePath(directory, imageFile, error);
+    if (imagePath.isEmpty())
         return false;
-    }
-    const QString imagePath = dir.filePath(imageFile);
-    const QFileInfo imageInfoFile(imagePath);
-    const QString canonicalDirectory = QFileInfo(directory).canonicalFilePath();
-    const QString canonicalImage = imageInfoFile.canonicalFilePath();
-    const QString relative = QDir(canonicalDirectory).relativeFilePath(canonicalImage);
-    if (canonicalDirectory.isEmpty() || canonicalImage.isEmpty()
-        || relative.startsWith(QStringLiteral("..")) || QDir::isAbsolutePath(relative)) {
-        if (error)
-            *error = QStringLiteral("Session image path escapes its directory.");
-        return false;
-    }
 
     QImage image(imagePath);
     if (image.isNull()) {
@@ -482,6 +519,180 @@ bool loadSession(const QString &directory, Document *document, QString *source, 
         document->setUiaSnapshot(uia);
     if (source)
         *source = root.value("source").toString();
+    return true;
+}
+
+QVector<SessionEntry> listSessions(const QString &root, QString *error)
+{
+    QVector<SessionEntry> result;
+    QDir rootDir(root);
+    if (!rootDir.exists())
+        return result;
+
+    const QFileInfoList folders = rootDir.entryInfoList(
+        QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name);
+    for (const QFileInfo &folder : folders) {
+        SessionEntry entry;
+        entry.directory = folder.absoluteFilePath();
+        entry.name = folder.fileName();
+        entry.title = entry.name;
+        entry.capturedAt = folder.lastModified();
+
+        const auto markCorrupt = [&entry](const QString &why) {
+            entry.corrupt = true;
+            entry.error = why;
+            entry.imagePath.clear();
+            entry.imageSize = {};
+            entry.markCount = 0;
+        };
+
+        const QString manifestPath = folder.absoluteFilePath() + QStringLiteral("/session.json");
+        const QFileInfo manifestInfo(manifestPath);
+        if (!manifestInfo.exists() || manifestInfo.size() > 2 * 1024 * 1024) {
+            markCorrupt(QStringLiteral("session.json is missing or too large."));
+            result.append(entry);
+            continue;
+        }
+        QFile manifestFile(manifestPath);
+        if (!manifestFile.open(QIODevice::ReadOnly)) {
+            markCorrupt(QStringLiteral("Cannot open session.json: %1").arg(manifestFile.errorString()));
+            result.append(entry);
+            continue;
+        }
+        QJsonParseError parseError{};
+        const QJsonDocument document = QJsonDocument::fromJson(manifestFile.readAll(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            markCorrupt(QStringLiteral("Invalid session.json at byte %1: %2")
+                            .arg(parseError.offset)
+                            .arg(parseError.errorString()));
+            result.append(entry);
+            continue;
+        }
+        const QJsonObject object = document.object();
+        if (object.value("schemaVersion").toInt() != 1) {
+            markCorrupt(QStringLiteral("Unsupported session schema."));
+            result.append(entry);
+            continue;
+        }
+
+        const QJsonObject imageInfo = object.value("image").toObject();
+        const QSize declaredSize(imageInfo.value("width").toInt(), imageInfo.value("height").toInt());
+        if (!declaredSize.isValid()) {
+            markCorrupt(QStringLiteral("Session image dimensions are missing."));
+            result.append(entry);
+            continue;
+        }
+        const QString imageFile = object.value("imageFile").toString(QStringLiteral("capture.png"));
+        QString pathError;
+        const QString imagePath = safeImagePath(entry.directory, imageFile, &pathError);
+        if (imagePath.isEmpty()) {
+            markCorrupt(pathError);
+            result.append(entry);
+            continue;
+        }
+        QImageReader reader(imagePath);
+        const QSize actualSize = reader.size();
+        if (!actualSize.isValid() || actualSize != declaredSize) {
+            markCorrupt(QStringLiteral("capture.png is missing or has the wrong dimensions."));
+            result.append(entry);
+            continue;
+        }
+
+        const QDateTime capturedAt = parseCreatedAt(object.value("createdAt").toString());
+        entry.capturedAt = capturedAt.isValid() ? capturedAt : folder.lastModified();
+        entry.title = entryTitle(object.value("source").toString(), entry.name);
+        entry.imageSize = actualSize;
+        entry.markCount = object.value("annotations").toArray().size();
+        entry.imagePath = imagePath;
+        result.append(entry);
+    }
+
+    std::stable_sort(result.begin(), result.end(), [](const SessionEntry &left,
+                                                     const SessionEntry &right) {
+        if (left.corrupt != right.corrupt)
+            return !left.corrupt;
+        if (left.capturedAt != right.capturedAt)
+            return left.capturedAt > right.capturedAt;
+        return left.name < right.name;
+    });
+    Q_UNUSED(error);
+    return result;
+}
+
+bool deleteSession(const QString &root, const QString &directory, QString *error)
+{
+    if (root.isEmpty() || directory.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("No session directory supplied.");
+        return false;
+    }
+
+    const QFileInfo rootInfo(root);
+    if (!rootInfo.exists() || !rootInfo.isDir()) {
+        if (error)
+            *error = QStringLiteral("The sessions root does not exist.");
+        return false;
+    }
+    const QString canonicalRoot = rootInfo.canonicalFilePath();
+    if (canonicalRoot.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("The sessions root cannot be resolved.");
+        return false;
+    }
+
+    // Reject lexical traversal even when it resolves back inside the root: a
+    // path such as "newer/../older" names a different folder than its first
+    // component, so accepting it would make the selected row misleading.
+    QString normalized = directory;
+    normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    const QStringList parts = normalized.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.contains(QStringLiteral("..")) || parts.contains(QStringLiteral("."))) {
+        if (error)
+            *error = QStringLiteral("The folder is outside the sessions root.");
+        return false;
+    }
+
+    const QFileInfo selectedInfo(directory);
+    if (!selectedInfo.exists() || !selectedInfo.isDir()) {
+        if (error)
+            *error = QStringLiteral("The session folder does not exist.");
+        return false;
+    }
+    if (selectedInfo.isSymLink()) {
+        if (error)
+            *error = QStringLiteral("Refusing to delete a linked folder.");
+        return false;
+    }
+
+    const QDir rootDir(canonicalRoot);
+    const QString relative = rootDir.relativeFilePath(selectedInfo.absoluteFilePath());
+    if (relative.isEmpty() || relative == QStringLiteral(".") || relative.startsWith(QStringLiteral(".."))
+        || QDir::isAbsolutePath(relative) || relative.contains(QLatin1Char('/'))
+        || relative.contains(QLatin1Char('\\'))) {
+        if (error)
+            *error = QStringLiteral("The folder is outside the sessions root.");
+        return false;
+    }
+
+    const QString canonicalSelected = selectedInfo.canonicalFilePath();
+    if (canonicalSelected.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("The session folder cannot be resolved.");
+        return false;
+    }
+    const QFileInfo resolved(canonicalSelected);
+    if (!resolved.isDir() || !samePath(resolved.absolutePath(), canonicalRoot)) {
+        if (error)
+            *error = QStringLiteral("The folder is outside the sessions root.");
+        return false;
+    }
+
+    QDir target(canonicalSelected);
+    if (!target.removeRecursively()) {
+        if (error)
+            *error = QStringLiteral("Could not remove %1.").arg(resolved.fileName());
+        return false;
+    }
     return true;
 }
 

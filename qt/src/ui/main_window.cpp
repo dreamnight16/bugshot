@@ -11,6 +11,7 @@
 #include "ui/capture_overlay.h"
 #include "ui/dndl_style.h"
 #include "ui/icons.h"
+#include "ui/session_library.h"
 #include "ui/uia_probe_runner.h"
 #include "ui/window_capture_runner.h"
 
@@ -40,6 +41,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -348,6 +350,14 @@ void MainWindow::buildUi()
     connect(open, &QPushButton::clicked, this, &MainWindow::openLatestSession);
     sessionRow->addWidget(open);
 
+    auto *library = new QPushButton(QStringLiteral("LIBRARY"));
+    library->setObjectName(QStringLiteral("Mini"));
+    library->setFixedHeight(ui::dndl::kCompactControlHeight);
+    library->setToolTip(QStringLiteral("Browse saved sessions (Ctrl+L)"));
+    library->setAccessibleName(QStringLiteral("Open the session library"));
+    connect(library, &QPushButton::clicked, this, &MainWindow::showSessionLibrary);
+    sessionRow->addWidget(library);
+
     auto *exportButton = new QPushButton(QStringLiteral("EXPORT"));
     exportButton->setObjectName(QStringLiteral("PrimaryMini"));
     exportButton->setFixedHeight(ui::dndl::kCompactControlHeight);
@@ -361,8 +371,9 @@ void MainWindow::buildUi()
     ui::dndl::applyHardShadow(exportButton, 3);
     root->addWidget(header);
 
-    auto *body = new QWidget;
-    auto *bodyLayout = new QHBoxLayout(body);
+    editorPage_ = new QWidget;
+    editorPage_->setObjectName(QStringLiteral("EditorPage"));
+    auto *bodyLayout = new QHBoxLayout(editorPage_);
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     bodyLayout->setSpacing(0);
 
@@ -510,7 +521,16 @@ void MainWindow::buildUi()
     ui::dndl::applyHardShadow(exportBundle, 4);
 
     bodyLayout->addWidget(inspector);
-    root->addWidget(body, 1);
+
+    bodyStack_ = new QStackedWidget;
+    bodyStack_->setObjectName(QStringLiteral("BodyStack"));
+    bodyStack_->addWidget(editorPage_);
+    library_ = new SessionLibrary(infra::sessionsRootPath());
+    connect(library_, &SessionLibrary::openRequested, this,
+            &MainWindow::openSessionFromLibrary);
+    connect(library_, &SessionLibrary::closeRequested, this, &MainWindow::hideSessionLibrary);
+    bodyStack_->addWidget(library_);
+    root->addWidget(bodyStack_, 1);
 
     auto *footer = new QFrame;
     footer->setObjectName(QStringLiteral("Footer"));
@@ -525,10 +545,10 @@ void MainWindow::buildUi()
     zoomLabel_->setObjectName(QStringLiteral("Mono"));
     footerLayout->addWidget(zoomLabel_);
     footerLayout->addSpacing(ui::dndl::kSpace2);
-    auto *shortcuts =
-        new QLabel(QStringLiteral("V A R F P X  ·  CTRL+Z  ·  DEL  ·  CTRL+0/1/±"));
-    shortcuts->setObjectName(QStringLiteral("Kicker"));
-    footerLayout->addWidget(shortcuts);
+    shortcutsLabel_ =
+        new QLabel(QStringLiteral("V A R F P X  ·  CTRL+L  ·  CTRL+Z  ·  DEL  ·  CTRL+0/1/±"));
+    shortcutsLabel_->setObjectName(QStringLiteral("Kicker"));
+    footerLayout->addWidget(shortcutsLabel_);
     root->addWidget(footer);
 
     setCentralWidget(central);
@@ -558,6 +578,8 @@ void MainWindow::buildUi()
     connect(saveShortcut, &QShortcut::activated, this, &MainWindow::saveSessionToDisk);
     auto *openShortcut = new QShortcut(QKeySequence::Open, this);
     connect(openShortcut, &QShortcut::activated, this, &MainWindow::openLatestSession);
+    auto *libraryShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+L")), this);
+    connect(libraryShortcut, &QShortcut::activated, this, &MainWindow::showSessionLibrary);
     auto *exportShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+E")), this);
     connect(exportShortcut, &QShortcut::activated, this, &MainWindow::exportBundle);
 
@@ -976,6 +998,48 @@ void MainWindow::openLatestSession()
     }
     undoStack_->clear();
     sourceName_ = source;
+    syncInspector();
+    setStatus(QStringLiteral("Opened %1 with %2 marks.")
+                  .arg(source)
+                  .arg(document_.annotationCount()));
+}
+
+void MainWindow::showSessionLibrary()
+{
+    if (!library_ || !bodyStack_)
+        return;
+    closeOverlays();
+    library_->refresh();
+    bodyStack_->setCurrentWidget(library_);
+    deleteAction_->setEnabled(false);
+    shortcutsLabel_->setText(QStringLiteral("ARROWS  ·  ENTER  ·  DEL  ·  ESC"));
+    library_->focusList();
+    setStatus(QStringLiteral("Session library."));
+}
+
+void MainWindow::hideSessionLibrary()
+{
+    if (!editorPage_ || !bodyStack_)
+        return;
+    bodyStack_->setCurrentWidget(editorPage_);
+    shortcutsLabel_->setText(
+        QStringLiteral("V A R F P X  ·  CTRL+L  ·  CTRL+Z  ·  DEL  ·  CTRL+0/1/±"));
+    canvas_->setFocus();
+    syncInspector();
+    setStatus(QStringLiteral("Canvas."));
+}
+
+void MainWindow::openSessionFromLibrary(const QString &directory)
+{
+    QString source;
+    QString error;
+    if (!infra::loadSession(directory, &document_, &source, &error)) {
+        setStatus(QStringLiteral("Open failed: %1").arg(error));
+        return;
+    }
+    undoStack_->clear();
+    sourceName_ = source;
+    hideSessionLibrary();
     syncInspector();
     setStatus(QStringLiteral("Opened %1 with %2 marks.")
                   .arg(source)

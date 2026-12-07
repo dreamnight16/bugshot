@@ -8,6 +8,8 @@ The image was captured from the Release build at a logical window size of 1440x9
 
 View checks: [fit](docs/qt-view-fit-1440.png), [100%](docs/qt-view-100-1440.png), [200%](docs/qt-view-200-1440.png), and [100% panned](docs/qt-view-pan-1440.png). Each was captured from the Release build with `--view` or `--pan` at a logical 1440x900 window; all four PNGs are 1800x1125 because of the same 125% display scaling.
 
+Session library checks: [1440x900](docs/qt-library-1440.png) and [980x640](docs/qt-library-980.png). Both were captured from the Release build with `--demo --library`; the rows are sessions saved through the GUI, not mock entries.
+
 ## Current scope
 
 - Capture the display under the cursor, drag a region on any connected display, or pick a visible top-level window from the WINDOW menu.
@@ -15,6 +17,7 @@ View checks: [fit](docs/qt-view-fit-1440.png), [100%](docs/qt-view-100-1440.png)
 - Wheel zoom anchored under the pointer between 10% and 800%; middle-drag or Space+left-drag pan; Ctrl+0 fits, Ctrl+1 returns to 100%, and Ctrl+= / Ctrl+- step the zoom.
 - Undo and redo for marks and note edits.
 - Save a session, reopen the most recent one, and export PNG + Markdown + JSON.
+- Session library: LIBRARY or Ctrl+L lists saved sessions with capture time, image size, and mark count, and opens the selected row into the editor.
 - Probe the foreground window with UI Automation, keep the tree in the session, and include it in the Markdown report.
 - DNDL 2.0 interface composed from token roles, with the bundled Dela Gothic One display face.
 - System tray menu with Show/Hide, Capture, Region, and Quit; closing the window hides it while the tray is available.
@@ -28,11 +31,12 @@ The window is not a themed panel. It is five object surfaces with separate jobs:
 
 | Surface | Object | Properties | Relations | Actions | Space |
 |---|---|---|---|---|---|
-| Top bar | Command set | capture source, history availability, session state | Command group selects what the canvas receives; history operates on the document; session group owns persistence | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, EXPORT | 62px high; 34px compact controls; 12px group gaps |
+| Top bar | Command set | capture source, history availability, session state | Command group selects what the canvas receives; history operates on the document; session group owns persistence and library navigation | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, LIBRARY, EXPORT | 62px high; 34px compact controls; 12px group gaps |
 | Tool rail | Mark tool | id, shortcut, checked state, icon | One checked tool at a time; the checked tool becomes the canvas pointer action | V, A, R, F, P, X or click; each button exposes an accessible name and shortcut tooltip | 84px wide; 60x64px buttons; 18px inset |
 | Canvas | Capture and marks | image bounds, viewport, selection, empty state, zoom percent, fit/manual mode | Marks belong to the image; the view transform maps image coordinates to widget coordinates; chips report image size, zoom, FIT/MANUAL, and the current selection | Drag to draw; wheel zooms at the pointer; middle-drag or Space+left-drag pans; Ctrl+0/1/± set the view; Escape cancels; Delete/Backspace removes the selected mark; tool keys switch modes | 40px gutter; 1.5px image edge; 4px hard shadow |
 | Inspector | Selected mark or document | source, dimensions, mark count, note, rectangle, UIA state | Four sections read the same selection: subject, note, automation, export | Edit the note; COPY MARKDOWN; EXPORT BUNDLE | 320px wide; 18px inset; 40px action buttons |
 | Export dialog | Directory target | current directory, selected directory | Modal child of the main window; returns the destination for the bundle | Choose a directory or cancel | Non-native Qt dialog; system title bar; standard buttons |
+| Session library | Saved session | directory, source, capture time, image size, mark count, integrity state | Rows are the direct child folders of the sessions root; the selected row drives the detail panel and its OPEN/DELETE actions | Arrow keys select; Enter opens; Delete asks for confirmation; REFRESH rescans; BACK returns to the canvas | List fills the remaining width; 310px detail; 44px rows; 18px inset |
 
 The object chain is what drives the layout. Selecting a tool changes the canvas action, selecting a mark changes every inspector section, and saving or exporting consumes the document that the canvas edited. DNDL supplies the vocabulary and the material rules; it does not dictate a shared dashboard layout.
 
@@ -54,6 +58,14 @@ The synthetic demo image in `loadDemoDocument()` still uses literal colors. Thos
 
 QtTest checks the anchor invariant to 1e-9, the four clamp edges, image/widget round trips, fit and 100%, the 10-800 limits, a mark drawn while the canvas is at 200% with a pan, and undo/redo through the main window. It also triggers Ctrl+0, Ctrl+1, Ctrl+=, and Ctrl+- against a shown main window. Real wheel, middle-drag, Space+left-drag, and touchpad input were not automated; see Known limits.
 
+## Session library
+
+LIBRARY in the session group and Ctrl+L switch the body to the session library. The page lists the direct child folders of `QStandardPaths::AppDataLocation/sessions` and shows the source name, capture time, image size, and mark count for each entry. An empty root gets an explicit empty state rather than a blank table. A folder with a missing, oversized, or invalid `session.json`, a bad schema version, an escaping image path, or an unreadable image header is listed as corrupt and cannot be opened or deleted. Selecting a valid row previews its `capture.png`; OPEN loads the manifest and image into the editor and clears the undo stack.
+
+Delete removes exactly one selected session folder after a second confirmation. The store refuses the sessions root itself, paths outside the root, lexical traversal such as `newer/../older`, absolute paths that do not name a direct child, and symbolic links. The confirmation panel names the session and states that removal is permanent. CANCEL keeps the folder. The page supports arrow-key selection, Enter to open, Delete to begin confirmation, and Escape to cancel or return to the canvas. `--library` opens the page after startup for review screenshots.
+
+The screenshots above were taken at 1440x900 and 980x640 from the Release build; both show three sessions created by SAVE in the GUI. The 1440x900 capture is 1800x1125 and the 980x640 capture is 1225x800 because of 125% display scaling.
+
 ## Build
 
 Windows with MSYS2 UCRT64:
@@ -68,7 +80,7 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, `--screenshot <path>` writes the window to a PNG and exits, and `--no-tray` disables the tray and single-instance handshake so closing the window exits. `--view fit|<percent>` and `--pan X,Y` set the initial canvas view for screenshots; the percent form accepts 10-800.
+Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, `--screenshot <path>` writes the window to a PNG and exits, and `--no-tray` disables the tray and single-instance handshake so closing the window exits. `--view fit|<percent>` and `--pan X,Y` set the initial canvas view for screenshots; the percent form accepts 10-800. `--library` opens the saved-session library after startup.
 
 The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off. The DNDL header comes from `dreamnight-design` at configure time; it is not vendored into this repository.
 
@@ -122,14 +134,14 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 |------|----------|
 | `src/core` | Document, annotations, undo commands, annotation renderer |
 | `src/platform/win` | Monitor enumeration, GDI desktop capture, slicing, window capture, UI Automation probe |
-| `src/ui` | Main window, canvas, per-monitor region overlay, UI Automation and window-capture runners |
-| `src/infra` | Session and bundle serialization, Markdown |
+| `src/ui` | Main window, canvas, session library, per-monitor region overlay, UI Automation and window-capture runners |
+| `src/infra` | Session enumeration and deletion, session and bundle serialization, Markdown |
 | `src/mcp` | Read-only MCP stdio server and session reader |
 | `tests` | Qt Test suite, run with the offscreen platform plugin |
 
 ## Tests
 
-`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 45 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, the registered shortcuts plus accessible names of the six mark tools, the anchored zoom/pan transform and its clamp edges, a mark drawn at 200% with undo/redo, Ctrl+0/1/± activation, the tray menu, close-to-tray, restore, fallback, and `--no-tray` construction policies. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executables report 44 passed and 1 skipped because UI Automation was unavailable in that session; `ctest` exited 0.
+`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 49 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, the registered shortcuts plus accessible names of the six mark tools, the anchored zoom/pan transform and its clamp edges, a mark drawn at 200% with undo/redo, Ctrl+0/1/± activation, the tray menu, close-to-tray, restore, fallback, and `--no-tray` construction policies, session sorting with corrupt entries, library confirmation and cancellation of deletion, traversal and symlink rejection, and opening a selected session into the editor. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. The final run reported 49 passed and 0 skipped; when no foreground window is available the UI Automation test skips itself and the suite reports 48 passed and 1 skipped. Both `ctest` runs exited 0.
 
 ## Known limits
 
@@ -145,6 +157,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 - DNDL motion tokens are not used because the Qt shell has no animated transitions; adding animation would not be justified by the current interaction model.
 - Wheel, middle-drag, Space+left-drag, and touchpad gestures were not exercised as real input. The view screenshots use `--view`/`--pan`, and the keyboard assertions run against a shown window on the offscreen platform.
 - Tray screenshots are not committed; real mouse clicks on the tray menu, including Quit, were not automated (the UI Automation invocation path was exercised). Explorer restart with a live tray icon and other desktop shells were not tested. The single-instance socket is per-user and has no authentication.
+- The session library has one root, `QStandardPaths::AppDataLocation/sessions`; it is not configurable in the GUI. Corrupt detection reads the manifest and image header/dimensions, not the full PNG payload or every annotation. Deletion is permanent, limited to a direct child of that root, and does not lock against another process editing the same folder. QtTest exercises the confirmation panel; a real mouse click through that panel was not automated.
 - There is no crash reporting or telemetry.
 
 ## Font
