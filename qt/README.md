@@ -6,10 +6,13 @@ C++20 / Qt 6 implementation of Bugshot. This tree is a working vertical slice, d
 
 The image was captured from the Release build at a logical window size of 1440x900. Windows display scaling was 125%, so the PNG is 1800x1125 pixels. Responsive checks: [1280x820](docs/qt-dndl-1280.png) and [980x640 minimum](docs/qt-dndl-980.png).
 
+View checks: [fit](docs/qt-view-fit-1440.png), [100%](docs/qt-view-100-1440.png), [200%](docs/qt-view-200-1440.png), and [100% panned](docs/qt-view-pan-1440.png). Each was captured from the Release build with `--view` or `--pan` at a logical 1440x900 window; all four PNGs are 1800x1125 because of the same 125% display scaling.
+
 ## Current scope
 
 - Capture the display under the cursor, drag a region on any connected display, or pick a visible top-level window from the WINDOW menu.
 - Arrow, rectangle, freehand, numbered pin, and opaque redaction marks.
+- Wheel zoom anchored under the pointer between 10% and 800%; middle-drag or Space+left-drag pan; Ctrl+0 fits, Ctrl+1 returns to 100%, and Ctrl+= / Ctrl+- step the zoom.
 - Undo and redo for marks and note edits.
 - Save a session, reopen the most recent one, and export PNG + Markdown + JSON.
 - Probe the foreground window with UI Automation, keep the tree in the session, and include it in the Markdown report.
@@ -17,7 +20,7 @@ The image was captured from the Release build at a logical window size of 1440x9
 - System tray menu with Show/Hide, Capture, Region, and Quit; closing the window hides it while the tray is available.
 - Single-instance handoff: launching the executable again asks the running window to show and raise.
 
-Not implemented yet: auto-update and zoom/pan. The interface is English-only for now.
+Not implemented yet: auto-update. The interface is English-only for now.
 
 ## Interface model
 
@@ -27,7 +30,7 @@ The window is not a themed panel. It is five object surfaces with separate jobs:
 |---|---|---|---|---|---|
 | Top bar | Command set | capture source, history availability, session state | Command group selects what the canvas receives; history operates on the document; session group owns persistence | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, EXPORT | 62px high; 34px compact controls; 12px group gaps |
 | Tool rail | Mark tool | id, shortcut, checked state, icon | One checked tool at a time; the checked tool becomes the canvas pointer action | V, A, R, F, P, X or click; each button exposes an accessible name and shortcut tooltip | 84px wide; 60x64px buttons; 18px inset |
-| Canvas | Capture and marks | image bounds, viewport, selection, empty state | Marks belong to the image; chips report image size, scale, and current selection | Drag to draw; Escape cancels; Delete/Backspace removes the selected mark; tool keys switch modes | 40px gutter; 1.5px image edge; 4px hard shadow |
+| Canvas | Capture and marks | image bounds, viewport, selection, empty state, zoom percent, fit/manual mode | Marks belong to the image; the view transform maps image coordinates to widget coordinates; chips report image size, zoom, FIT/MANUAL, and the current selection | Drag to draw; wheel zooms at the pointer; middle-drag or Space+left-drag pans; Ctrl+0/1/± set the view; Escape cancels; Delete/Backspace removes the selected mark; tool keys switch modes | 40px gutter; 1.5px image edge; 4px hard shadow |
 | Inspector | Selected mark or document | source, dimensions, mark count, note, rectangle, UIA state | Four sections read the same selection: subject, note, automation, export | Edit the note; COPY MARKDOWN; EXPORT BUNDLE | 320px wide; 18px inset; 40px action buttons |
 | Export dialog | Directory target | current directory, selected directory | Modal child of the main window; returns the destination for the bundle | Choose a directory or cancel | Non-native Qt dialog; system title bar; standard buttons |
 
@@ -38,6 +41,18 @@ The object chain is what drives the layout. Selecting a tool changes the canvas 
 CMake includes `dist/qt/dndl_tokens.h` from the sibling `dreamnight-design` checkout and fails at configure time when the header is missing. `ui/dndl_style.cpp` is the only translation unit that reads token values; the window, canvas, icons, and capture overlay call that layer instead of spelling colors or font sizes. The product override for `shot` supplies the cream background, ink, blue primary, acid focus, and 1.5px edge. The default token directory is `../../dreamnight-design/dist/qt` relative to `qt`; override it with `-DBUGSHOT_DNDL_QT_DIR=<path>`.
 
 The synthetic demo image in `loadDemoDocument()` still uses literal colors. Those pixels are captured content, not interface chrome, and they are deliberately outside the token layer.
+
+## Zoom and pan
+
+`CanvasWidget` keeps a view transform separate from `Document`: `Viewport` maps image pixels to widget coordinates through a scale and pan. Fit mode is recomputed from the canvas size; manual zoom is clamped to 10%-800%. `imageToWidget()` and `widgetToImage()` are the only conversion paths, so hit testing, drawing, and selection use the same transform as painting. Export renders the document pixels, not the viewport.
+
+- Wheel: `qPow(1.1, angleDelta.y()/120)`; `panForAnchor()` keeps the image point under the pointer fixed.
+- Pan: middle button or Space+left-drag; the cursor changes to open/closed hand. `clampPan()` keeps at least 96px of the image inside the canvas per axis, including at high zoom.
+- Keyboard: Ctrl+0 fits, Ctrl+1 sets 100%, Ctrl+= and Ctrl++ zoom in by 1.25, Ctrl+- zooms out. Existing tool, undo, and delete shortcuts are unchanged.
+- The canvas chips at the bottom-left and the footer both show the real percentage and `FIT` or `MANUAL`.
+- `--view fit|<percent>` and `--pan X,Y` set a view for reproducible screenshots; `--view` accepts 10-800.
+
+QtTest checks the anchor invariant to 1e-9, the four clamp edges, image/widget round trips, fit and 100%, the 10-800 limits, a mark drawn while the canvas is at 200% with a pan, and undo/redo through the main window. It also triggers Ctrl+0, Ctrl+1, Ctrl+=, and Ctrl+- against a shown main window. Real wheel, middle-drag, Space+left-drag, and touchpad input were not automated; see Known limits.
 
 ## Build
 
@@ -53,7 +68,7 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, `--screenshot <path>` writes the window to a PNG and exits, and `--no-tray` disables the tray and single-instance handshake so closing the window exits.
+Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, `--screenshot <path>` writes the window to a PNG and exits, and `--no-tray` disables the tray and single-instance handshake so closing the window exits. `--view fit|<percent>` and `--pan X,Y` set the initial canvas view for screenshots; the percent form accepts 10-800.
 
 The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off. The DNDL header comes from `dreamnight-design` at configure time; it is not vendored into this repository.
 
@@ -114,7 +129,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 
 ## Tests
 
-`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 42 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, the registered shortcuts plus accessible names of the six mark tools, and the tray menu, close-to-tray, restore, fallback, and `--no-tray` construction policies. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executables report 42 passed, 0 failed, 0 skipped.
+`ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin, 45 test functions in total. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, the registered shortcuts plus accessible names of the six mark tools, the anchored zoom/pan transform and its clamp edges, a mark drawn at 200% with undo/redo, Ctrl+0/1/± activation, the tray menu, close-to-tray, restore, fallback, and `--no-tray` construction policies. The Windows-only `CaptureResourceTests` runs 6 warmup captures and then 80 measured iterations for the virtual desktop plus a centered region, and another 80 for a native test window; every iteration checks that the image is non-null and matches the requested physical size, then compares `GetGuiResources(GR_GDIOBJECTS)` and `GR_USEROBJECTS` against the baseline, failing on growth above 8 objects. On this machine both categories stayed at 3 GDI / 20-22 USER objects, and the test skips a category when that capture path is unavailable. This handle check is a bounded regression guard, not a proof that no resource can leak: it covers the tested paths on one desktop session and does not count GPU or other memory. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executables report 45 passed, 0 failed, 0 skipped.
 
 ## Known limits
 
@@ -128,6 +143,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 - The MCP server is read-only and stdio-only; it does not authenticate clients and is not a replacement for the Electron HTTP/SSE server.
 - The interface was checked at 1440x900, 1280x820, and the 980x640 minimum on one 125% display. Other scale factors, mixed-DPI desks, and a real screen-reader pass are unverified.
 - DNDL motion tokens are not used because the Qt shell has no animated transitions; adding animation would not be justified by the current interaction model.
+- Wheel, middle-drag, Space+left-drag, and touchpad gestures were not exercised as real input. The view screenshots use `--view`/`--pan`, and the keyboard assertions run against a shown window on the offscreen platform.
 - Tray screenshots are not committed; real mouse clicks on the tray menu, including Quit, were not automated (the UI Automation invocation path was exercised). Explorer restart with a live tray icon and other desktop shells were not tested. The single-instance socket is per-user and has no authentication.
 - There is no crash reporting or telemetry.
 

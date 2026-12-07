@@ -23,6 +23,7 @@
 #include <QGuiApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPointF>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStyleFactory>
@@ -100,10 +101,20 @@ int main(int argc, char *argv[])
     QCommandLineOption noTrayOption(
         QStringLiteral("no-tray"),
         QStringLiteral("Do not create a system tray icon; closing the window exits."));
+    QCommandLineOption viewOption(
+        QStringLiteral("view"),
+        QStringLiteral("Set the canvas view for UI review: fit or a percentage from 10 to 800."),
+        QStringLiteral("zoom"));
+    QCommandLineOption panOption(
+        QStringLiteral("pan"),
+        QStringLiteral("Pan the canvas by X,Y widget pixels after the view is applied."),
+        QStringLiteral("X,Y"));
     parser.addOption(demoOption);
     parser.addOption(screenshotOption);
     parser.addOption(sizeOption);
     parser.addOption(noTrayOption);
+    parser.addOption(viewOption);
+    parser.addOption(panOption);
     parser.process(application);
 
     QApplication::setWindowIcon(bugshot::ui::applicationIcon());
@@ -159,9 +170,48 @@ int main(int argc, char *argv[])
         window.resize(qBound(980, match.captured(1).toInt(), 7680),
                       qBound(640, match.captured(2).toInt(), 4320));
     }
+
+    qreal viewPercent = -1.0;
+    if (parser.isSet(viewOption)) {
+        const QString value = parser.value(viewOption).trimmed().toLower();
+        if (value == QStringLiteral("fit")) {
+            viewPercent = 0.0;
+        } else {
+            static const QRegularExpression percentPattern(
+                QStringLiteral("^(\\d{1,3}(?:\\.\\d+)?)%?$"));
+            const QRegularExpressionMatch match = percentPattern.match(value);
+            const qreal percent = match.hasMatch() ? match.captured(1).toDouble() : -1.0;
+            if (percent < 10.0 || percent > 800.0) {
+                qWarning("--view expects fit or a percentage from 10 to 800.");
+                return 2;
+            }
+            viewPercent = percent;
+        }
+    }
+
+    QPointF viewPan;
+    if (parser.isSet(panOption)) {
+        static const QRegularExpression panPattern(
+            QStringLiteral("^(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)$"));
+        const QRegularExpressionMatch match = panPattern.match(parser.value(panOption).trimmed());
+        if (!match.hasMatch()) {
+            qWarning("--pan expects X,Y in widget pixels.");
+            return 2;
+        }
+        viewPan = QPointF(match.captured(1).toDouble(), match.captured(2).toDouble());
+    }
+
     if (parser.isSet(demoOption))
         window.loadDemoDocument();
     window.show();
+
+    if (viewPercent >= 0.0 || !viewPan.isNull()) {
+        // The canvas gets its final size from the show/layout pass, so the view is
+        // applied one event-loop turn later; screenshot capture waits long enough.
+        QTimer::singleShot(50, &window, [&window, viewPercent, viewPan] {
+            window.setInitialView(viewPercent, viewPan);
+        });
+    }
 
     if (screenshot) {
         const QString path = parser.value(screenshotOption);

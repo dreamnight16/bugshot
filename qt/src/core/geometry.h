@@ -18,6 +18,17 @@ struct Viewport {
 
 QRectF fitRect(const QSizeF &image, const QSizeF &area, qreal margin);
 Viewport viewportFor(const QSize &image, const QSize &widget, qreal margin);
+
+// Builds the image rectangle for an explicit scale and pan. The pan is measured
+// from the centred position, in widget coordinates, so fit mode can keep using
+// zero pan while manual zoom stores only a translation.
+QRectF imageRectAtScale(const QSizeF &image, const QSizeF &widget, qreal scale,
+                        const QPointF &pan);
+QPointF clampPan(const QSizeF &image, const QSizeF &widget, qreal scale,
+                 const QPointF &pan, qreal keepVisible);
+QPointF panForAnchor(const QSizeF &image, const QSizeF &widget, qreal oldScale,
+                     const QPointF &oldPan, qreal newScale, const QPointF &anchor);
+
 QPointF imageToWidget(const QPointF &point, const Viewport &viewport, const QSizeF &imageSize);
 QPointF widgetToImage(const QPointF &point, const Viewport &viewport, const QSizeF &imageSize);
 

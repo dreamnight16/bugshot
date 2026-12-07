@@ -36,6 +36,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointF>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QShortcut>
@@ -203,6 +204,18 @@ void MainWindow::quitFromTray()
     quitting_ = true;
     close();
     emit quitRequested();
+}
+
+void MainWindow::setInitialView(qreal zoomPercent, const QPointF &pan)
+{
+    if (!canvas_)
+        return;
+    if (zoomPercent <= 0.0)
+        canvas_->fitToWindow();
+    else
+        canvas_->setZoomPercent(zoomPercent, canvas_->rect().center());
+    if (!pan.isNull())
+        canvas_->setPan(pan);
 }
 
 void MainWindow::buildUi()
@@ -508,7 +521,12 @@ void MainWindow::buildUi()
     statusLabel_->setObjectName(QStringLiteral("Mono"));
     footerLayout->addWidget(statusLabel_);
     footerLayout->addStretch(1);
-    auto *shortcuts = new QLabel(QStringLiteral("V A R F P X  ·  CTRL+Z  ·  DEL"));
+    zoomLabel_ = new QLabel(QStringLiteral("NO VIEW"));
+    zoomLabel_->setObjectName(QStringLiteral("Mono"));
+    footerLayout->addWidget(zoomLabel_);
+    footerLayout->addSpacing(ui::dndl::kSpace2);
+    auto *shortcuts =
+        new QLabel(QStringLiteral("V A R F P X  ·  CTRL+Z  ·  DEL  ·  CTRL+0/1/±"));
     shortcuts->setObjectName(QStringLiteral("Kicker"));
     footerLayout->addWidget(shortcuts);
     root->addWidget(footer);
@@ -542,6 +560,33 @@ void MainWindow::buildUi()
     connect(openShortcut, &QShortcut::activated, this, &MainWindow::openLatestSession);
     auto *exportShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+E")), this);
     connect(exportShortcut, &QShortcut::activated, this, &MainWindow::exportBundle);
+
+    auto *fitShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+0")), this);
+    connect(fitShortcut, &QShortcut::activated, this, [this] {
+        if (canvas_)
+            canvas_->fitToWindow();
+    });
+    auto *hundredShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+1")), this);
+    connect(hundredShortcut, &QShortcut::activated, this, [this] {
+        if (canvas_)
+            canvas_->setZoomPercent(100.0, canvas_->rect().center());
+    });
+    auto *zoomInShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl++")), this);
+    connect(zoomInShortcut, &QShortcut::activated, this, [this] {
+        if (canvas_)
+            canvas_->zoomIn();
+    });
+    auto *zoomInEqualsShortcut =
+        new QShortcut(QKeySequence(QStringLiteral("Ctrl+=")), this);
+    connect(zoomInEqualsShortcut, &QShortcut::activated, this, [this] {
+        if (canvas_)
+            canvas_->zoomIn();
+    });
+    auto *zoomOutShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+-")), this);
+    connect(zoomOutShortcut, &QShortcut::activated, this, [this] {
+        if (canvas_)
+            canvas_->zoomOut();
+    });
 }
 
 void MainWindow::applyStyle()
@@ -573,6 +618,15 @@ void MainWindow::connectSignals()
     connect(canvas_, &CanvasWidget::deleteRequested, this, [this](int) { deleteSelected(); });
     connect(canvas_, &CanvasWidget::toolChanged, this, [this](CanvasWidget::Tool) {
         syncToolButtons();
+    });
+    connect(canvas_, &CanvasWidget::viewChanged, this, [this](qreal percent, bool fit) {
+        if (!zoomLabel_)
+            return;
+        zoomLabel_->setText(percent > 0.0
+                                ? QStringLiteral("%1%  %2")
+                                      .arg(qRound(percent))
+                                      .arg(fit ? QStringLiteral("FIT") : QStringLiteral("MANUAL"))
+                                : QStringLiteral("NO VIEW"));
     });
     connect(toolGroup_, &QButtonGroup::idClicked, this, [this](int id) {
         selectTool(static_cast<CanvasWidget::Tool>(id));

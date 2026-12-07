@@ -5,6 +5,7 @@
 #include "core/geometry.h"
 #include "ui/dndl_style.h"
 
+#include <QFocusEvent>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontMetricsF>
@@ -13,6 +14,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QResizeEvent>
+#include <QWheelEvent>
 #include <QtMath>
 
 #include <algorithm>
@@ -20,6 +23,11 @@
 
 namespace bugshot {
 namespace {
+
+constexpr qreal kMinZoom = 0.10;
+constexpr qreal kMaxZoom = 8.0;
+constexpr qreal kZoomStep = 1.25;
+constexpr qreal kKeepVisible = 96.0;
 
 void drawChip(QPainter &painter, const QRectF &rect, const QString &text, const QColor &textColor,
               const QColor &fill = QColor())
@@ -43,13 +51,18 @@ CanvasWidget::CanvasWidget(Document *document, QWidget *parent)
     : QWidget(parent)
     , document_(document)
 {
+    setObjectName(QStringLiteral("Canvas"));
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setMinimumSize(480, 320);
-    setCursor(Qt::CrossCursor);
+    updateCursor();
     connect(document_, &Document::contentChanged, this, qOverload<>(&QWidget::update));
     connect(document_, &Document::selectionChanged, this, qOverload<>(&QWidget::update));
-    connect(document_, &Document::imageChanged, this, qOverload<>(&QWidget::update));
+    connect(document_, &Document::imageChanged, this, [this] {
+        // A new capture starts fitted; an old pan would otherwise hide most of it.
+        resetView();
+        update();
+    });
 }
 
 void CanvasWidget::setTool(Tool tool)
@@ -58,24 +71,172 @@ void CanvasWidget::setTool(Tool tool)
         return;
     tool_ = tool;
     drawing_ = false;
+    panning_ = false;
     freehand_.clear();
-    setCursor(tool == Tool::Select ? Qt::ArrowCursor : Qt::CrossCursor);
+    updateCursor();
     emit toolChanged(tool);
+    update();
+}
+
+Viewport CanvasWidget::viewport() const
+{
+    if (!document_->hasImage() || size().isEmpty())
+        return {};
+    const qreal scale = currentScale();
+    if (scale <= 0.0)
+        return {};
+    const QPointF effectivePan = fitMode_ ? QPointF() : pan_;
+    return {imageRectAtScale(QSizeF(document_->image().size()), QSizeF(size()), scale,
+                             effectivePan),
+            scale};
+}
+
+qreal CanvasWidget::zoomPercent() const
+{
+    return currentScale() * 100.0;
+}
+
+qreal CanvasWidget::fitScale() const
+{
+    if (!document_->hasImage() || size().isEmpty())
+        return 0.0;
+    const Viewport fitted =
+        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
+    return fitted.valid() ? fitted.scale : 0.0;
+}
+
+qreal CanvasWidget::currentScale() const
+{
+    if (!document_->hasImage() || size().isEmpty())
+        return 0.0;
+    if (fitMode_)
+        return fitScale();
+    return std::clamp(manualScale_, kMinZoom, kMaxZoom);
+}
+
+void CanvasWidget::fitToWindow()
+{
+    if (!document_->hasImage())
+        return;
+    fitMode_ = true;
+    manualScale_ = fitScale();
+    pan_ = QPointF();
+    notifyViewChanged();
+    update();
+}
+
+void CanvasWidget::setZoomPercent(qreal percent, const QPointF &anchorWidget)
+{
+    if (!document_->hasImage() || size().isEmpty())
+        return;
+    const qreal oldScale = currentScale();
+    if (oldScale <= 0.0)
+        return;
+
+    const qreal nextScale = std::clamp(percent / 100.0, kMinZoom, kMaxZoom);
+    const QPointF oldPan = fitMode_ ? QPointF() : pan_;
+    const QPointF anchored =
+        panForAnchor(QSizeF(document_->image().size()), QSizeF(size()), oldScale, oldPan,
+                     nextScale, anchorWidget);
+    fitMode_ = false;
+    manualScale_ = nextScale;
+    pan_ = clampPan(QSizeF(document_->image().size()), QSizeF(size()), nextScale, anchored,
+                    kKeepVisible);
+    notifyViewChanged();
+    update();
+}
+
+void CanvasWidget::zoomIn()
+{
+    if (document_->hasImage())
+        setZoomPercent(currentScale() * kZoomStep * 100.0, rect().center());
+}
+
+void CanvasWidget::zoomOut()
+{
+    if (document_->hasImage())
+        setZoomPercent(currentScale() / kZoomStep * 100.0, rect().center());
+}
+
+void CanvasWidget::setPan(const QPointF &pan)
+{
+    if (!document_->hasImage() || size().isEmpty())
+        return;
+    if (fitMode_) {
+        manualScale_ = fitScale();
+        fitMode_ = false;
+    }
+    pan_ = clampPan(QSizeF(document_->image().size()), QSizeF(size()), currentScale(), pan,
+                    kKeepVisible);
+    notifyViewChanged();
+    update();
+}
+
+void CanvasWidget::resetView()
+{
+    fitMode_ = true;
+    manualScale_ = 1.0;
+    pan_ = QPointF();
+    drawing_ = false;
+    panning_ = false;
+    spaceHeld_ = false;
+    freehand_.clear();
+    notifyViewChanged();
+    updateCursor();
+}
+
+void CanvasWidget::notifyViewChanged()
+{
+    emit viewChanged(zoomPercent(), fitMode_);
+}
+
+void CanvasWidget::updateCursor()
+{
+    if (panning_)
+        setCursor(Qt::ClosedHandCursor);
+    else if (spaceHeld_)
+        setCursor(Qt::OpenHandCursor);
+    else if (tool_ == Tool::Select)
+        setCursor(Qt::ArrowCursor);
+    else
+        setCursor(Qt::CrossCursor);
+}
+
+void CanvasWidget::beginPan(const QPointF &position)
+{
+    if (!document_->hasImage())
+        return;
+    if (fitMode_) {
+        manualScale_ = fitScale();
+        fitMode_ = false;
+    }
+    panning_ = true;
+    panStart_ = position;
+    updateCursor();
+    notifyViewChanged();
+    update();
+}
+
+void CanvasWidget::endPan()
+{
+    if (!panning_)
+        return;
+    panning_ = false;
+    updateCursor();
     update();
 }
 
 QRectF CanvasWidget::imageTarget() const
 {
-    if (!document_->hasImage())
-        return {};
-    return viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight).imageRect;
+    return viewport().imageRect;
 }
 
 QPointF CanvasWidget::toImage(const QPointF &widgetPoint) const
 {
-    const Viewport viewport =
-        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
-    QPointF point = widgetToImage(widgetPoint, viewport, document_->image().size());
+    const Viewport current = viewport();
+    if (!current.valid())
+        return {};
+    QPointF point = widgetToImage(widgetPoint, current, document_->image().size());
     point.setX(std::clamp(point.x(), 0.0, static_cast<qreal>(document_->image().width())));
     point.setY(std::clamp(point.y(), 0.0, static_cast<qreal>(document_->image().height())));
     return point;
@@ -148,9 +309,8 @@ void CanvasWidget::drawEmptyState(QPainter &painter)
 
 void CanvasWidget::drawImage(QPainter &painter)
 {
-    const Viewport viewport =
-        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
-    const QRectF target = viewport.imageRect;
+    const Viewport view = viewport();
+    const QRectF target = view.imageRect;
     if (target.isEmpty())
         return;
 
@@ -177,10 +337,15 @@ void CanvasWidget::drawImage(QPainter &painter)
     const QString dimensions = QStringLiteral("%1 x %2")
                                    .arg(document_->image().width())
                                    .arg(document_->image().height());
-    drawChip(painter, QRectF(target.left(), target.top() - 28, 150, 22), dimensions,
-             ui::dndl::onPrimary());
-    drawChip(painter, QRectF(target.left() + 158, target.top() - 28, 92, 22),
-             QStringLiteral("%1% PX").arg(qRound(viewport.scale * 100.0)),
+    // HUD stays at a fixed canvas position: the image can grow past the viewport
+    // at 100% and take any chip anchored to its corner off screen. The bottom
+    // margin leaves the capture header readable when the view is fitted.
+    const qreal hudY = height() - 40;
+    drawChip(painter, QRectF(18, hudY, 150, 22), dimensions, ui::dndl::onPrimary());
+    drawChip(painter, QRectF(176, hudY, 128, 22),
+             QStringLiteral("%1%  %2")
+                 .arg(qRound(view.scale * 100.0))
+                 .arg(fitMode_ ? QStringLiteral("FIT") : QStringLiteral("MANUAL")),
              ui::dndl::focus());
 }
 
@@ -205,14 +370,22 @@ void CanvasWidget::paintEvent(QPaintEvent *)
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event)
 {
-    if (event->button() != Qt::LeftButton || !document_->hasImage())
+    if (!document_->hasImage())
         return;
     setFocus(Qt::MouseFocusReason);
 
+    if (event->button() == Qt::MiddleButton
+        || (event->button() == Qt::LeftButton && spaceHeld_)) {
+        beginPan(event->position());
+        event->accept();
+        return;
+    }
+    if (event->button() != Qt::LeftButton)
+        return;
+
     const QPointF point = toImage(event->position());
     if (tool_ == Tool::Select) {
-        const qreal scale =
-            viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight).scale;
+        const qreal scale = viewport().scale;
         const qreal tolerance = scale > 0.0 ? 10.0 / scale : 10.0;
         document_->setSelectedIndex(document_->annotationAt(point, tolerance));
         return;
@@ -244,7 +417,18 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event)
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent *event)
 {
-    if (!drawing_ || !document_->hasImage())
+    if (!document_->hasImage())
+        return;
+    if (panning_) {
+        const QPointF delta = event->position() - panStart_;
+        pan_ = clampPan(QSizeF(document_->image().size()), QSizeF(size()), currentScale(),
+                        pan_ + delta, kKeepVisible);
+        panStart_ = event->position();
+        update();
+        event->accept();
+        return;
+    }
+    if (!drawing_)
         return;
     currentImage_ = toImage(event->position());
     if (tool_ == Tool::Freehand) {
@@ -257,6 +441,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event)
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (panning_ && (event->button() == Qt::MiddleButton || event->button() == Qt::LeftButton)) {
+        endPan();
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton || !drawing_)
         return;
     drawing_ = false;
@@ -274,9 +463,28 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event)
     update();
 }
 
+void CanvasWidget::wheelEvent(QWheelEvent *event)
+{
+    if (!document_->hasImage() || event->angleDelta().y() == 0) {
+        QWidget::wheelEvent(event);
+        return;
+    }
+    const qreal factor = qPow(1.1, event->angleDelta().y() / 120.0);
+    setZoomPercent(currentScale() * factor * 100.0, event->position());
+    event->accept();
+}
+
 void CanvasWidget::keyPressEvent(QKeyEvent *event)
 {
+    if (event->key() == Qt::Key_Space && !event->isAutoRepeat() && document_->hasImage()) {
+        spaceHeld_ = true;
+        updateCursor();
+        event->accept();
+        return;
+    }
     if (event->key() == Qt::Key_Escape) {
+        if (panning_)
+            endPan();
         drawing_ = false;
         freehand_.clear();
         document_->setSelectedIndex(-1);
@@ -313,6 +521,40 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event)
         }
     }
     QWidget::keyPressEvent(event);
+}
+
+void CanvasWidget::keyReleaseEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
+        spaceHeld_ = false;
+        if (panning_)
+            endPan();
+        updateCursor();
+        event->accept();
+        return;
+    }
+    QWidget::keyReleaseEvent(event);
+}
+
+void CanvasWidget::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (document_->hasImage()) {
+        if (!fitMode_)
+            pan_ = clampPan(QSizeF(document_->image().size()), QSizeF(size()), currentScale(),
+                            pan_, kKeepVisible);
+        notifyViewChanged();
+    }
+    update();
+}
+
+void CanvasWidget::focusOutEvent(QFocusEvent *event)
+{
+    if (panning_)
+        endPan();
+    spaceHeld_ = false;
+    updateCursor();
+    QWidget::focusOutEvent(event);
 }
 
 } // namespace bugshot

@@ -4,6 +4,7 @@
 #include "core/document.h"
 #include "core/geometry.h"
 #include "infra/session_store.h"
+#include "ui/canvas_widget.h"
 #include "ui/capture_overlay.h"
 #include "ui/dndl_style.h"
 #include "ui/icons.h"
@@ -92,6 +93,9 @@ private slots:
     void applicationIconReadsOnDarkSurfaces();
     void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
+    void viewTransformKeepsAnchorAndBounds();
+    void canvasMapsMarksThroughTheView();
+    void mainWindowKeyboardView();
     void trayMenuClosesAndRestoresWindow();
     void trayUnavailableFallsBackToClose();
     void trayDisabledCreatesNoTray();
@@ -661,6 +665,10 @@ void BugshotTests::keyboardPathsAreLabelled()
         QKeySequence(QStringLiteral("Ctrl+Shift+E")),
         QKeySequence(QStringLiteral("Ctrl+Shift+1")),
         QKeySequence(QStringLiteral("Ctrl+Shift+2")),
+        QKeySequence(Qt::CTRL | Qt::Key_0),
+        QKeySequence(Qt::CTRL | Qt::Key_1),
+        QKeySequence(Qt::CTRL | Qt::Key_Plus),
+        QKeySequence(Qt::CTRL | Qt::Key_Minus),
     };
     for (const QKeySequence &key : expected) {
         QVERIFY2(keys.contains(key), qPrintable(key.toString()));
@@ -789,6 +797,179 @@ void BugshotTests::trayDisabledCreatesNoTray()
     QVERIFY(window.findChild<QSystemTrayIcon *>(QStringLiteral("TrayIcon")) == nullptr);
     QVERIFY(window.close());
     QVERIFY(!window.isVisible());
+}
+
+void BugshotTests::viewTransformKeepsAnchorAndBounds()
+{
+    const QSizeF image(1000, 500);
+    const QSizeF widget(600, 400);
+    const Viewport fitted = viewportFor(image.toSize(), widget.toSize(), 0);
+    QVERIFY(fitted.valid());
+
+    const QPointF anchor(240, 170);
+    const QPointF imagePoint = widgetToImage(anchor, fitted, image);
+    const QPointF pan = panForAnchor(image, widget, fitted.scale, QPointF(), 1.4, anchor);
+    const Viewport zoomed{imageRectAtScale(image, widget, 1.4, pan), 1.4};
+    QVERIFY(QLineF(imageToWidget(imagePoint, zoomed, image), anchor).length() < 1e-9);
+
+    const QPointF high = clampPan(image, widget, 1.4, QPointF(1e6, 1e6), 96);
+    const QRectF highRect = imageRectAtScale(image, widget, 1.4, high);
+    QCOMPARE(highRect.size(), QSizeF(1400, 700));
+    QVERIFY2(qAbs(highRect.left() - (widget.width() - 96)) < 1e-9,
+             qPrintable(QStringLiteral("left %1").arg(highRect.left())));
+    QVERIFY2(qAbs(highRect.top() - (widget.height() - 96)) < 1e-9,
+             qPrintable(QStringLiteral("top %1").arg(highRect.top())));
+
+    const QPointF low = clampPan(image, widget, 1.4, QPointF(-1e6, -1e6), 96);
+    const QRectF lowRect = imageRectAtScale(image, widget, 1.4, low);
+    QVERIFY(qAbs(lowRect.right() - 96) < 1e-9);
+    QVERIFY(qAbs(lowRect.bottom() - 96) < 1e-9);
+
+    const QPointF roundTrip = imageToWidget(QPointF(400, 200), fitted, image);
+    QVERIFY(QLineF(widgetToImage(roundTrip, fitted, image), QPointF(400, 200)).length() < 1e-9);
+}
+
+void BugshotTests::canvasMapsMarksThroughTheView()
+{
+    Document document;
+    document.setImage(blankImage(QSize(200, 100)));
+
+    Annotation box;
+    box.type = AnnotationType::Rectangle;
+    box.points = {QPointF(20, 20), QPointF(80, 70)};
+    document.addAnnotation(box);
+
+    CanvasWidget canvas(&document);
+    canvas.resize(500, 300);
+    canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+
+    const QSizeF image(200, 100);
+    QCOMPARE(qRound(canvas.zoomPercent()), 210);
+    QVERIFY(canvas.isFitToWindow());
+
+    const QPointF anchor(250, 150);
+    const QPointF imagePoint = widgetToImage(anchor, canvas.viewport(), image);
+    canvas.setZoomPercent(100, anchor);
+    QVERIFY(!canvas.isFitToWindow());
+    QVERIFY(qAbs(canvas.zoomPercent() - 100) < 1e-6);
+    QVERIFY(QLineF(imageToWidget(imagePoint, canvas.viewport(), image), anchor).length() < 1e-6);
+
+    canvas.setZoomPercent(800, anchor);
+    QCOMPARE(qRound(canvas.zoomPercent()), 800);
+    canvas.setPan(QPointF(1e6, 1e6));
+    QRectF rect = canvas.viewport().imageRect;
+    QVERIFY(qAbs(rect.left() - (canvas.width() - 96)) < 1e-6);
+    QVERIFY(qAbs(rect.top() - (canvas.height() - 96)) < 1e-6);
+
+    canvas.setPan(QPointF(-1e6, -1e6));
+    rect = canvas.viewport().imageRect;
+    QVERIFY(qAbs(rect.right() - 96) < 1e-6);
+    QVERIFY(qAbs(rect.bottom() - 96) < 1e-6);
+
+    canvas.setZoomPercent(900, anchor);
+    QCOMPARE(qRound(canvas.zoomPercent()), 800);
+    canvas.setZoomPercent(1, anchor);
+    QCOMPARE(qRound(canvas.zoomPercent()), 10);
+    canvas.fitToWindow();
+    QCOMPARE(qRound(canvas.zoomPercent()), 210);
+    QVERIFY(canvas.isFitToWindow());
+
+    canvas.setZoomPercent(200, anchor);
+    canvas.setPan(QPointF(-40, 10));
+    canvas.setTool(CanvasWidget::Tool::Select);
+    const Viewport view = canvas.viewport();
+    const QPointF hit = imageToWidget(QPointF(30, 30), view, image);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, hit.toPoint());
+    QCOMPARE(document.selectedIndex(), 0);
+
+    canvas.setTool(CanvasWidget::Tool::Rectangle);
+    Annotation captured;
+    bool gotAnnotation = false;
+    QObject::connect(&canvas, &CanvasWidget::annotationRequested, &canvas,
+                     [&](const Annotation &annotation) {
+                         captured = annotation;
+                         gotAnnotation = true;
+                     });
+    const QPointF startWidget = imageToWidget(QPointF(100, 50), view, image);
+    const QPointF endWidget = imageToWidget(QPointF(160, 90), view, image);
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, startWidget.toPoint());
+    QTest::mouseMove(&canvas, endWidget.toPoint(), 5);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, endWidget.toPoint());
+
+    QVERIFY(gotAnnotation);
+    QCOMPARE(captured.type, AnnotationType::Rectangle);
+    QCOMPARE(captured.points.size(), 2);
+    QVERIFY2(QLineF(captured.points.at(0), QPointF(100, 50)).length() < 1.5,
+             qPrintable(QStringLiteral("start %1,%2")
+                            .arg(captured.points.at(0).x()).arg(captured.points.at(0).y())));
+    QVERIFY2(QLineF(captured.points.at(1), QPointF(160, 90)).length() < 1.5,
+             qPrintable(QStringLiteral("end %1,%2")
+                            .arg(captured.points.at(1).x()).arg(captured.points.at(1).y())));
+}
+
+void BugshotTests::mainWindowKeyboardView()
+{
+    MainWindow window(nullptr, false, false);
+    window.loadDemoDocument();
+    window.resize(1440, 900);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QCoreApplication::processEvents();
+
+    auto *canvas = window.findChild<CanvasWidget *>(QStringLiteral("Canvas"));
+    QVERIFY(canvas != nullptr);
+    QCOMPARE(window.document().annotationCount(), 5);
+
+    canvas->setZoomPercent(200, canvas->rect().center());
+    canvas->setPan(QPointF(500, 300));
+    const Viewport view = canvas->viewport();
+    const QSizeF imageSize(window.document().image().size());
+    const QPointF startWidget(canvas->width() / 2.0 - 100, canvas->height() / 2.0 - 60);
+    const QPointF endWidget(canvas->width() / 2.0 + 100, canvas->height() / 2.0 + 60);
+    const QPointF startImage = widgetToImage(startWidget, view, imageSize);
+    const QPointF endImage = widgetToImage(endWidget, view, imageSize);
+
+    canvas->setTool(CanvasWidget::Tool::Rectangle);
+    QTest::mousePress(canvas, Qt::LeftButton, Qt::NoModifier, startWidget.toPoint());
+    QTest::mouseMove(canvas, endWidget.toPoint(), 5);
+    QTest::mouseRelease(canvas, Qt::LeftButton, Qt::NoModifier, endWidget.toPoint());
+    QCOMPARE(window.document().annotationCount(), 6);
+    const Annotation added = window.document().annotations().last();
+    QVERIFY(QLineF(added.points.first(), startImage).length() < 1.5);
+    QVERIFY(QLineF(added.points.last(), endImage).length() < 1.5);
+
+    QAction *undo = nullptr;
+    QAction *redo = nullptr;
+    const auto actions = window.findChildren<QAction *>();
+    for (QAction *action : actions) {
+        if (action->shortcut() == QKeySequence::Undo) {
+            undo = action;
+        } else if (action->shortcut() == QKeySequence::Redo) {
+            redo = action;
+        }
+    }
+    QVERIFY(undo != nullptr);
+    QVERIFY(redo != nullptr);
+    undo->trigger();
+    QCOMPARE(window.document().annotationCount(), 5);
+    redo->trigger();
+    QCOMPARE(window.document().annotationCount(), 6);
+
+    window.activateWindow();
+    window.setFocus();
+    QCoreApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_0, Qt::ControlModifier);
+    QVERIFY2(canvas->isFitToWindow(), "Ctrl+0 did not fit the view");
+    QVERIFY(qAbs(canvas->zoomPercent() - 75.0) < 1.0);
+
+    QTest::keyClick(&window, Qt::Key_1, Qt::ControlModifier);
+    QVERIFY2(qAbs(canvas->zoomPercent() - 100.0) < 1e-6, "Ctrl+1 did not reach 100%");
+
+    QTest::keyClick(&window, Qt::Key_Equal, Qt::ControlModifier);
+    QVERIFY2(qAbs(canvas->zoomPercent() - 125.0) < 1e-6, "Ctrl+= did not zoom in");
+    QTest::keyClick(&window, Qt::Key_Minus, Qt::ControlModifier);
+    QVERIFY2(qAbs(canvas->zoomPercent() - 100.0) < 1e-6, "Ctrl+- did not zoom out");
 }
 
 #ifdef Q_OS_WIN

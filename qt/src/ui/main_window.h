@@ -13,6 +13,7 @@ class QCloseEvent;
 class QLabel;
 class QLineEdit;
 class QMenu;
+class QPointF;
 class QPushButton;
 class QSystemTrayIcon;
 class QToolButton;
@@ -35,6 +36,9 @@ public:
                         bool trayAvailable = systemTrayAvailable());
     void loadDemoDocument();
     void showFromTray();
+    // zoomPercent <= 0 fits the image; pan is in widget pixels after zoom.
+    void setInitialView(qreal zoomPercent, const QPointF &pan);
+    const Document &document() const { return document_; }
 
 signals:
     void quitRequested();
@@ -86,6 +90,7 @@ private:
     QLabel *selectionLabel_ = nullptr;
     QLabel *uiaLabel_ = nullptr;
     QLabel *statusLabel_ = nullptr;
+    QLabel *zoomLabel_ = nullptr;
     QLineEdit *noteEdit_ = nullptr;
     QAction *deleteAction_ = nullptr;
     QToolButton *undoButton_ = nullptr;
