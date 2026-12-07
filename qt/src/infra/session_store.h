@@ -12,6 +12,11 @@ class Document;
 
 namespace bugshot::infra {
 
+// QStandardPaths::AppDataLocation is derived from the application name, so the
+// GUI and bugshot_mcp must use the same value to share one sessions directory.
+inline constexpr char kApplicationName[] = "Bugshot";
+
+QString sessionsRootPath();
 QString sessionsRoot();
 QString imageSha256(const QImage &image);
 

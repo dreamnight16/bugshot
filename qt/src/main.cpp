@@ -7,6 +7,7 @@
 #endif
 #endif
 
+#include "infra/session_store.h"
 #include "ui/main_window.h"
 
 #include <QApplication>
@@ -38,7 +39,7 @@ int main(int argc, char *argv[])
     QApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication application(argc, argv);
-    QApplication::setApplicationName(QStringLiteral("Bugshot"));
+    QApplication::setApplicationName(QString::fromLatin1(bugshot::infra::kApplicationName));
     QApplication::setApplicationDisplayName(QStringLiteral("Bugshot"));
     QApplication::setOrganizationName(QStringLiteral("DreamNight"));
     QApplication::setApplicationVersion(QStringLiteral(BUGSHOT_VERSION));

@@ -19,7 +19,7 @@
 - **4 種標註工具** — 標註點、箭頭、矩形框、自由畫筆
 - **復原/重做** — 保留 50 步歷程記錄
 - **縮放與平移** — 滾輪縮放，Shift+拖曳平移
-- **MCP 伺服器** — 可選的本機 JSON-RPC + SSE 端點，供外部工具讀取工作階段
+- **MCP 伺服器（Electron）** — 可選的本機 JSON-RPC + SSE 端點，供外部工具讀取工作階段
 - **匯出格式** — Markdown 報告、標註截圖 PNG、JSON 工作階段資料
 - **UIA 整合** — 讀取每個標註點對應的 Windows UI 元素名稱、類型、類別名稱和祖先樹
 - **多語言** — English、简体中文、繁體中文、日本語
@@ -36,7 +36,9 @@
 
 已實作：擷取游標所在的顯示器；在任意顯示器上拖曳選取範圍；從 WINDOW 選單擷取可見的頂層視窗；箭頭、矩形、自由畫筆、編號標註點、不透明遮蔽塊；復原/重做；儲存工作階段、開啟最近工作階段；匯出 PNG + Markdown + JSON；讀取前景視窗的 UIA 元素樹並寫入工作階段與 Markdown 報告；DNDL 介面。
 
-尚未實作：MCP 服務、系統匣、自動更新、縮放/平移、安裝程式。Qt 介面目前僅有英文。
+Qt 版也會建置 `bugshot_mcp`：以 stdin/stdout 執行的唯讀 MCP 服務，使用 JSON-RPC 2.0，不由 GUI 啟動，也不監聽連接埠。`list_sessions` 回傳工作階段中繼資料，`read_session` 驗證清單與圖片路徑並回報位元組數和 SHA-256，`read_annotations` 回傳註解。未知工具、絕對路徑、含 `..` 的路徑、符號連結和 junction 都會被拒絕；stdout 只輸出協定訊息，stderr 只輸出啟動列。單一訊息上限 1 MiB，請求依序處理。執行 `qt/build/bugshot_mcp.exe --sessions-dir <目錄>`；省略參數時使用 Qt 版的工作階段目錄。服務不提供截圖、寫入或匯出工具。
+
+尚未實作：系統匣、自動更新、縮放/平移、安裝程式。Qt 介面目前僅有英文。
 
 ### 建置（Windows，MSYS2 UCRT64）
 
@@ -51,9 +53,9 @@ ctest --test-dir qt/build --output-on-failure
 
 在已把 MSYS2 前綴加入 `PATH` 的 shell 中執行 `qt/scripts/package-windows.ps1`，可產生可攜目錄與 zip（含 Qt DLL、外掛以及 MinGW/ICU 執行階段閉包）。指令碼輸出 `qt/dist/Bugshot/` 與 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已驗證：將包解壓後僅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 啟動，`--demo --screenshot` 結束碼 0，產生 1650x1075 PNG。
 
-`--demo` 載入合成截圖；`--screenshot <path>` 寫出視窗截圖後結束。測試涵蓋座標映射、復原/重做、不透明遮蔽、工作階段驗證、匯出產物、真實桌面擷取、物理像素選取裁切，UIA 快照序列化與真實探測，以及視窗擷取的非同步執行路徑。無顯示環境使用 offscreen 平台外掛。
+`--demo` 載入合成截圖；`--screenshot <path>` 寫出視窗截圖後結束。測試涵蓋座標映射、復原/重做、不透明遮蔽、工作階段驗證、匯出產物、真實桌面擷取、物理像素選取裁切，UIA 快照序列化與真實探測，以及視窗擷取的非同步執行路徑，還有 MCP stdio 服務（真實子程序往返、未知工具、損壞與遭竄改的工作階段、路徑逃逸和 junction）。無顯示環境使用 offscreen 平台外掛。Windows 上 Qt Test 回報 32 passed、0 failed、0 skipped。
 
-已知限制：混合 DPI 的多顯示器實機環境尚未驗證；GDI 擷取對受保護或硬體加速內容可能回傳黑畫面；選取覆蓋層是普通頂層視窗，可能無法覆蓋獨占全螢幕應用程式；`PrintWindow` 是同步呼叫且無法取消，目標視窗無回應時擷取執行緒可能在視窗關閉後仍未結束。WINDOW 選單只列出可見且有標題的頂層視窗。
+已知限制：混合 DPI 的多顯示器實機環境尚未驗證；GDI 擷取對受保護或硬體加速內容可能回傳黑畫面；選取覆蓋層是普通頂層視窗，可能無法覆蓋獨占全螢幕應用程式；`PrintWindow` 是同步呼叫且無法取消，目標視窗無回應時擷取執行緒可能在視窗關閉後仍未結束。WINDOW 選單只列出可見且有標題的頂層視窗。Qt MCP 服務是唯讀的，只透過 stdio 存取本機工作階段，不做身分驗證；它不是 Electron HTTP/SSE 服務的替代品。
 
 ## 快速開始
 

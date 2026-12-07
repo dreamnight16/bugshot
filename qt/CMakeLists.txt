@@ -59,7 +59,15 @@ if(WIN32)
     target_link_libraries(bugshot_qt PRIVATE user32 gdi32 shell32)
 endif()
 
-install(TARGETS bugshot_qt RUNTIME DESTINATION .)
+qt_add_executable(bugshot_mcp
+    src/mcp/main.cpp
+    src/mcp/mcp_server.cpp
+    src/mcp/session_reader.cpp
+)
+target_link_libraries(bugshot_mcp PRIVATE bugshot_core)
+set_target_properties(bugshot_mcp PROPERTIES WIN32_EXECUTABLE FALSE)
+
+install(TARGETS bugshot_qt bugshot_mcp RUNTIME DESTINATION .)
 
 enable_testing()
 add_subdirectory(tests)

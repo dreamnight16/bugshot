@@ -19,7 +19,7 @@ A plain screenshot often loses the coordinates and context needed to reproduce a
 - **4 annotation tools** — Pin markers, arrows, rectangles, freehand drawing
 - **Undo/redo** — Keep up to 50 history steps
 - **Zoom & pan** — Scroll to zoom; Shift+drag to pan
-- **MCP Server** — Optional local JSON-RPC + SSE endpoint for external tools
+- **MCP Server (Electron)** — Optional local JSON-RPC + SSE endpoint for external tools
 - **Export** — Markdown report, annotated PNG, and JSON session data
 - **UIA integration** — Read the Windows UI element name, type, class, and ancestry at each pin
 - **i18n** — English, 简体中文, 繁體中文, 日本語
@@ -36,7 +36,9 @@ These are the features of the Electron edition (v1.1.x), the current stable rele
 
 Implemented: capture the display under the cursor; drag a region on any connected display; capture a visible top-level window from the WINDOW menu; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; UI Automation snapshot of the foreground window stored in the session and Markdown report; DNDL interface.
 
-Not implemented yet: MCP server, tray, auto-update, zoom/pan, and an installer. The Qt interface is English-only for now.
+The Qt tree also builds `bugshot_mcp`, a read-only MCP server over stdin/stdout. It speaks JSON-RPC 2.0, is not started by the GUI, and does not listen on a port. `list_sessions` returns session metadata, `read_session` validates the manifest and image path and reports byte counts and SHA-256 hashes, and `read_annotations` returns annotations. Unknown tools, absolute or parent-relative image paths, symlinks, and junctions are rejected; stdout carries protocol messages only and stderr carries the startup line. Messages are capped at 1 MiB and handled sequentially. Run `qt/build/bugshot_mcp.exe --sessions-dir <directory>`; without the flag it uses the Qt sessions directory. The server has no capture, write, or export tools.
+
+Not implemented yet: tray, auto-update, zoom/pan, and an installer. The Qt interface is English-only for now.
 
 ### Build (Windows, MSYS2 UCRT64)
 
@@ -51,9 +53,9 @@ ctest --test-dir qt/build --output-on-failure
 
 To build a portable folder and zip (Qt DLLs, plugins, and the MinGW/ICU runtime closure), run `qt/scripts/package-windows.ps1` from a shell with the MSYS2 prefix on `PATH`. The script writes `qt/dist/Bugshot/` and `qt/dist/Bugshot-0.1.0-win64-portable.zip`. The checked package was extracted and started with `PATH` limited to `C:\Windows\system32;C:\Windows`; `--demo --screenshot` exited 0 and wrote a 1650x1075 PNG.
 
-`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, UI Automation snapshot round-trip plus a live probe, and the asynchronous window-capture runner. Headless runs use the offscreen platform plugin.
+`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, UI Automation snapshot round-trip plus a live probe, the asynchronous window-capture runner, and the MCP stdio server (real subprocess exchanges, unknown tools, corrupt and tampered sessions, path escapes, and junctions). Headless runs use the offscreen platform plugin. On Windows the Qt Test executable reports 32 passed, 0 failed, and 0 skipped.
 
-Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps; `PrintWindow` is synchronous and cannot be cancelled, so a target that stops responding may keep its capture worker alive after the window closes. The WINDOW menu lists visible, titled top-level windows only.
+Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps; `PrintWindow` is synchronous and cannot be cancelled, so a target that stops responding may keep its capture worker alive after the window closes. The WINDOW menu lists visible, titled top-level windows only. The Qt MCP server is read-only and uses stdio only, so it has no authentication; it is not a replacement for the Electron HTTP/SSE server.
 
 ## Quick Start
 

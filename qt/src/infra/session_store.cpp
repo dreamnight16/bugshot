@@ -227,10 +227,15 @@ bool parseAnnotation(const QJsonObject &object, const QSize &imageSize, Annotati
 
 } // namespace
 
+QString sessionsRootPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+           + QStringLiteral("/sessions");
+}
+
 QString sessionsRoot()
 {
-    const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + QStringLiteral("/sessions");
+    const QString root = sessionsRootPath();
     QDir().mkpath(root);
     return root;
 }
