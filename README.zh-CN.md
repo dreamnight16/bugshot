@@ -32,9 +32,13 @@
 
 `qt/` 是 C++20 / Qt 6 的桌面重写，目前是可用但未完成的重构切片，不替代 Electron 稳定版。Electron 版继续作为稳定发布，Qt 版逐步完善原生捕获与编辑路径。
 
-![Bugshot Qt 主界面](qt/docs/qt-main.png)
+![Bugshot Qt 主界面](qt/docs/qt-dndl-1440.png)
 
-已实现：捕获光标所在显示器；在任意显示器上拖拽选区；从 WINDOW 菜单捕获可见的顶层窗口；箭头、矩形、自由画笔、编号标注点、不透明脱敏块；撤销/重做；保存会话、打开最近会话；导出 PNG + Markdown + JSON；读取前台窗口的 UIA 元素树并写入会话与 Markdown 报告；DNDL 界面。
+*Release 构建，逻辑窗口 1440x900，显示缩放 125%，PNG 实际为 1800x1125。*
+
+已实现：捕获光标所在显示器；在任意显示器上拖拽选区；从 WINDOW 菜单捕获可见的顶层窗口；箭头、矩形、自由画笔、编号标注点、不透明脱敏块；撤销/重做；保存会话、打开最近会话；导出 PNG + Markdown + JSON；读取前台窗口的 UIA 元素树并写入会话与 Markdown 报告；由 token 角色构建的 DNDL 2.0 界面。
+
+Qt 外壳按 DNDL 2.0 的对象链组织：选中的标注工具决定画布画什么，选中的标注对象驱动检查器的四个分区，命令、历史与会话组作用于同一份文档。62px 命令栏、84px 工具轨、画布和 320px 检查器是各自独立的对象面，不是通用仪表盘。逐区对象表在 `qt/README.md`。颜色、字体、间距和圆角在配置阶段从 `dreamnight-design/dist/qt/dndl_tokens.h` 读取；合成演示图保留字面像素，因为它代表被捕获的内容，而不是界面外观。
 
 Qt 版还会构建 `bugshot_mcp`：基于 stdin/stdout 的只读 MCP 服务，使用 JSON-RPC 2.0，不由 GUI 启动，也不监听端口。`list_sessions` 返回会话元数据，`read_session` 校验清单与图片路径并报告字节数和 SHA-256，`read_annotations` 返回注释。未知工具、绝对路径、包含 `..` 的路径、符号链接和 junction 都会被拒绝；stdout 只输出协议消息，stderr 只输出启动行。单条消息上限 1 MiB，请求串行处理。运行 `qt/build/bugshot_mcp.exe --sessions-dir <目录>`；省略参数时使用 Qt 版的会话目录。服务不提供截图、写入或导出工具。
 
@@ -46,16 +50,17 @@ Qt 版还会构建 `bugshot_mcp`：基于 stdin/stdout 的只读 MCP 服务，�
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
 export PATH="$MSYSTEM_PREFIX/bin:$PATH"
 cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")"
+  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")" \
+  -DBUGSHOT_DNDL_QT_DIR="$(cygpath -m "$PWD/../dreamnight-design/dist/qt")"
 cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
 在已把 MSYS2 前缀加入 `PATH` 的 shell 中运行 `qt/scripts/package-windows.ps1`，可生成便携目录与 zip（含 Qt DLL、插件以及 MinGW/ICU 运行库闭包）。脚本输出 `qt/dist/Bugshot/` 与 `qt/dist/Bugshot-0.1.0-win64-portable.zip`。已验证：将包解压后仅保留 `C:\Windows\system32;C:\Windows` 的 `PATH` 启动，`--demo --screenshot` 退出码 0，生成 1650x1075 PNG。
 
-`--demo` 加载合成截图；`--screenshot <path>` 写出窗口截图后退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获、物理像素选区裁剪，UIA 快照序列化与真实探测，以及窗口捕获的异步执行路径，还有 MCP stdio 服务（真实子进程往返、未知工具、损坏与篡改会话、路径逃逸和 junction）。无显示环境使用 offscreen 平台插件。Windows 上 Qt Test 报告 32 passed、0 failed、0 skipped。
+`--demo` 加载合成截图；`--size 1440x900` 设置窗口尺寸；`--screenshot <path>` 写出窗口截图后退出。测试覆盖坐标映射、撤销/重做、不透明脱敏、会话校验、导出工件、真实桌面捕获、物理像素选区裁剪，UIA 快照序列化与真实探测，窗口捕获的异步执行路径，DNDL token 值，已注册快捷键与工具的可访问名称，还有 MCP stdio 服务（真实子进程往返、未知工具、损坏与篡改会话、路径逃逸和 junction）。无显示环境使用 offscreen 平台插件。Windows 上 Qt Test 报告 34 passed、0 failed、0 skipped。
 
-已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用；`PrintWindow` 是同步调用且无法取消，目标窗口无响应时捕获线程可能在窗口关闭后仍未结束。WINDOW 菜单只列出可见且有标题的顶层窗口。Qt MCP 服务是只读的，只通过 stdio 访问本地会话，不做身份认证；它不是 Electron HTTP/SSE 服务的替代品。
+已知限制：混合 DPI 的多显示器实机环境尚未验证；GDI 捕获对受保护或硬件加速内容可能返回黑帧；选区覆盖层是普通顶层窗口，可能无法覆盖独占全屏应用；`PrintWindow` 是同步调用且无法取消，目标窗口无响应时捕获线程可能在窗口关闭后仍未结束。WINDOW 菜单只列出可见且有标题的顶层窗口。Qt MCP 服务是只读的，只通过 stdio 访问本地会话，不做身份认证；它不是 Electron HTTP/SSE 服务的替代品。DNDL 界面只在单台 125% 显示器上检查过 1440x900、1280x820 与 980x640 最小尺寸；其他缩放比例、混合 DPI 桌面和真实屏幕阅读器仍未验证。Qt 外壳没有动画状态转换，因此未使用 DNDL 动效 token。
 
 ## 快速开始
 

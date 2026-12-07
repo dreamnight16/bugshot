@@ -3,6 +3,7 @@
 #include "core/annotation_renderer.h"
 #include "core/document.h"
 #include "core/geometry.h"
+#include "ui/dndl_style.h"
 
 #include <QFont>
 #include <QFontDatabase>
@@ -20,36 +21,18 @@
 namespace bugshot {
 namespace {
 
-QFont displayFont(qreal pixelSize)
-{
-    const QStringList families = QFontDatabase::families();
-    QFont font;
-    if (families.contains(QStringLiteral("Dela Gothic One")))
-        font.setFamily(QStringLiteral("Dela Gothic One"));
-    else if (families.contains(QStringLiteral("Segoe UI Black")))
-        font.setFamily(QStringLiteral("Segoe UI Black"));
-    else
-        font.setFamily(QStringLiteral("Segoe UI"));
-    font.setPixelSize(static_cast<int>(pixelSize));
-    font.setBold(true);
-    return font;
-}
-
-QFont monoFont(qreal pixelSize)
-{
-    QFont font(QStringLiteral("IBM Plex Mono"));
-    font.setStyleHint(QFont::Monospace);
-    font.setPixelSize(static_cast<int>(pixelSize));
-    return font;
-}
-
 void drawChip(QPainter &painter, const QRectF &rect, const QString &text, const QColor &textColor,
-              const QColor &fill = QColor(18, 16, 28, 230))
+              const QColor &fill = QColor())
 {
-    painter.setPen(QPen(QColor(QStringLiteral("#2A2438")), 1.0));
-    painter.setBrush(fill);
-    painter.drawRoundedRect(rect, 3, 3);
-    painter.setFont(monoFont(10));
+    QColor surface = fill;
+    if (!surface.isValid()) {
+        surface = ui::dndl::ink();
+        surface.setAlpha(230);
+    }
+    painter.setPen(QPen(ui::dndl::lineStrong(), 1.0));
+    painter.setBrush(surface);
+    painter.drawRoundedRect(rect, ui::dndl::kShape1, ui::dndl::kShape1);
+    painter.setFont(ui::dndl::monoFont(10));
     painter.setPen(textColor);
     painter.drawText(rect.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
@@ -85,12 +68,13 @@ QRectF CanvasWidget::imageTarget() const
 {
     if (!document_->hasImage())
         return {};
-    return viewportFor(document_->image().size(), size(), 40.0).imageRect;
+    return viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight).imageRect;
 }
 
 QPointF CanvasWidget::toImage(const QPointF &widgetPoint) const
 {
-    const Viewport viewport = viewportFor(document_->image().size(), size(), 40.0);
+    const Viewport viewport =
+        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
     QPointF point = widgetToImage(widgetPoint, viewport, document_->image().size());
     point.setX(std::clamp(point.x(), 0.0, static_cast<qreal>(document_->image().width())));
     point.setY(std::clamp(point.y(), 0.0, static_cast<qreal>(document_->image().height())));
@@ -100,10 +84,10 @@ QPointF CanvasWidget::toImage(const QPointF &widgetPoint) const
 QColor CanvasWidget::colorForCurrentTool() const
 {
     if (tool_ == Tool::Pin)
-        return QColor(QStringLiteral("#FF5B7C"));
+        return ui::dndl::coral();
     if (tool_ == Tool::Redaction)
         return QColor(Qt::black);
-    return QColor(QStringLiteral("#4238FF"));
+    return ui::dndl::primary();
 }
 
 Annotation CanvasWidget::buildPreview() const
@@ -124,11 +108,11 @@ Annotation CanvasWidget::buildPreview() const
 void CanvasWidget::drawEmptyState(QPainter &painter)
 {
     const QRectF frame(width() / 2.0 - 240, height() / 2.0 - 150, 480, 300);
-    painter.setPen(QPen(QColor(QStringLiteral("#2A2438")), 1.0));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::edge()));
     painter.setBrush(Qt::NoBrush);
-    painter.drawRect(frame);
+    painter.drawRoundedRect(frame, ui::dndl::kShape2, ui::dndl::kShape2);
 
-    const QColor acid(QStringLiteral("#E4FF4F"));
+    const QColor acid = ui::dndl::focus();
     painter.setPen(QPen(acid, 2.0));
     const qreal tick = 18.0;
     painter.drawLine(frame.topLeft(), frame.topLeft() + QPointF(tick, 0));
@@ -140,37 +124,40 @@ void CanvasWidget::drawEmptyState(QPainter &painter)
     painter.drawLine(frame.bottomRight(), frame.bottomRight() + QPointF(-tick, 0));
     painter.drawLine(frame.bottomRight(), frame.bottomRight() + QPointF(0, -tick));
 
-    painter.setPen(QPen(QColor(QStringLiteral("#3B3350")), 1.0));
+    painter.setPen(QPen(ui::dndl::lineStrong(), 1.0));
     painter.drawLine(QPointF(width() / 2.0 - 20, height() / 2.0 - 56),
                      QPointF(width() / 2.0 + 20, height() / 2.0 - 56));
     painter.drawLine(QPointF(width() / 2.0, height() / 2.0 - 76),
                      QPointF(width() / 2.0, height() / 2.0 - 36));
 
-    painter.setFont(displayFont(30));
-    painter.setPen(QColor(QStringLiteral("#F6EEDB")));
+    painter.setFont(ui::dndl::displayFont(30));
+    painter.setPen(ui::dndl::ink());
     painter.drawText(QRectF(frame.left(), height() / 2.0 - 20, frame.width(), 44),
                      Qt::AlignHCenter | Qt::AlignVCenter, QStringLiteral("NO CAPTURE YET"));
 
-    painter.setFont(QFont(QStringLiteral("Segoe UI"), 11));
-    painter.setPen(QColor(QStringLiteral("#8B8499")));
+    painter.setFont(ui::dndl::uiFont(11));
+    painter.setPen(ui::dndl::muted());
     painter.drawText(QRectF(frame.left() + 40, height() / 2.0 + 30, frame.width() - 80, 48),
                      Qt::AlignHCenter | Qt::TextWordWrap,
                      QStringLiteral("Freeze a display with CAPTURE, or drag a region with REGION. "
                                     "Marks stay editable until you export."));
 
     drawChip(painter, QRectF(frame.center().x() - 88, frame.bottom() - 44, 176, 26),
-             QStringLiteral("CTRL+SHIFT+1  /  2"), QColor(QStringLiteral("#E4FF4F")));
+             QStringLiteral("CTRL+SHIFT+1  /  2"), ui::dndl::focus());
 }
 
 void CanvasWidget::drawImage(QPainter &painter)
 {
-    const Viewport viewport = viewportFor(document_->image().size(), size(), 40.0);
+    const Viewport viewport =
+        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
     const QRectF target = viewport.imageRect;
     if (target.isEmpty())
         return;
 
-    const QRectF shadow = target.translated(7, 7);
-    painter.fillRect(shadow, QColor(0, 0, 0, 90));
+    QColor shadowColor = ui::dndl::ink();
+    shadowColor.setAlpha(70);
+    const QRectF shadow = target.translated(ui::dndl::kShape1, ui::dndl::kShape1);
+    painter.fillRect(shadow, shadowColor);
     painter.drawImage(target, document_->image());
 
     painter.save();
@@ -183,7 +170,7 @@ void CanvasWidget::drawImage(QPainter &painter)
     }
     painter.restore();
 
-    painter.setPen(QPen(QColor(QStringLiteral("#3B3350")), 1.0));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::edge()));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(target);
 
@@ -191,18 +178,20 @@ void CanvasWidget::drawImage(QPainter &painter)
                                    .arg(document_->image().width())
                                    .arg(document_->image().height());
     drawChip(painter, QRectF(target.left(), target.top() - 28, 150, 22), dimensions,
-             QColor(QStringLiteral("#F6EEDB")));
+             ui::dndl::onPrimary());
     drawChip(painter, QRectF(target.left() + 158, target.top() - 28, 92, 22),
              QStringLiteral("%1% PX").arg(qRound(viewport.scale * 100.0)),
-             QColor(QStringLiteral("#8B8499")));
+             ui::dndl::focus());
 }
 
 void CanvasWidget::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(QStringLiteral("#0C0A17")));
+    painter.fillRect(rect(), ui::dndl::bg());
 
-    painter.setPen(QPen(QColor(255, 255, 255, 9), 1.0));
+    QColor grid = ui::dndl::ink();
+    grid.setAlpha(22);
+    painter.setPen(QPen(grid, 1.0));
     for (int x = 24; x < width(); x += 32) {
         for (int y = 24; y < height(); y += 32)
             painter.drawPoint(x, y);
@@ -222,7 +211,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event)
 
     const QPointF point = toImage(event->position());
     if (tool_ == Tool::Select) {
-        const qreal scale = viewportFor(document_->image().size(), size(), 40.0).scale;
+        const qreal scale =
+            viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight).scale;
         const qreal tolerance = scale > 0.0 ? 10.0 / scale : 10.0;
         document_->setSelectedIndex(document_->annotationAt(point, tolerance));
         return;

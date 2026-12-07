@@ -1,5 +1,7 @@
 #include "ui/icons.h"
 
+#include "ui/dndl_style.h"
+
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -24,6 +26,7 @@ void drawArrowHead(QPainter &painter, const QPointF &tip, const QPointF &from)
 
 QIcon toolIcon(const QString &name, const QColor &color)
 {
+    const QColor stroke = color.isValid() ? color : dndl::ink();
     QPixmap pixmap(48, 48);
     pixmap.fill(Qt::transparent);
     pixmap.setDevicePixelRatio(2.0);
@@ -31,7 +34,7 @@ QIcon toolIcon(const QString &name, const QColor &color)
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.scale(2.0, 2.0);
-    QPen pen(color, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    QPen pen(stroke, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(pen);
     painter.setBrush(Qt::NoBrush);
 
@@ -40,7 +43,7 @@ QIcon toolIcon(const QString &name, const QColor &color)
         cursor << QPointF(5, 3) << QPointF(18, 12) << QPointF(12, 13)
                << QPointF(16, 20) << QPointF(12.5, 21.5) << QPointF(9, 15)
                << QPointF(5, 19);
-        painter.setBrush(color);
+        painter.setBrush(stroke);
         painter.drawPolygon(cursor);
     } else if (name == QStringLiteral("arrow")) {
         painter.drawLine(QPointF(5, 19), QPointF(19, 5));
@@ -57,9 +60,12 @@ QIcon toolIcon(const QString &name, const QColor &color)
         painter.drawLine(QPointF(12, 14), QPointF(12, 20));
         painter.drawLine(QPointF(10, 20), QPointF(14, 20));
     } else if (name == QStringLiteral("redact")) {
-        painter.fillRect(QRectF(5, 8, 14, 8), color);
-        painter.setPen(QPen(QColor(QStringLiteral("#0C0A17")), 1.2));
+        painter.fillRect(QRectF(5, 8, 14, 8), stroke);
+        // Punch the slash through the fill so it reads on either the rail or a checked tool.
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.setPen(QPen(Qt::black, 1.2));
         painter.drawLine(QPointF(8, 15), QPointF(16, 9));
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
     } else if (name == QStringLiteral("capture")) {
         painter.drawLine(QPointF(4, 8), QPointF(4, 4));
         painter.drawLine(QPointF(4, 4), QPointF(8, 4));

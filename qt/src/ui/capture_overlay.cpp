@@ -1,6 +1,7 @@
 #include "ui/capture_overlay.h"
 
 #include "core/geometry.h"
+#include "ui/dndl_style.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -16,22 +17,15 @@ namespace {
 
 constexpr int kMinimumSelection = 8;
 
-QFont overlayFont(int pixelSize, bool bold = false)
-{
-    QFont font(QStringLiteral("IBM Plex Mono"));
-    font.setStyleHint(QFont::Monospace);
-    font.setPixelSize(pixelSize);
-    font.setBold(bold);
-    return font;
-}
-
 void drawBadge(QPainter &painter, const QRectF &rect, const QString &text)
 {
-    painter.setPen(QPen(QColor(QStringLiteral("#3B3350")), 1.0));
-    painter.setBrush(QColor(12, 10, 23, 235));
-    painter.drawRoundedRect(rect, 3, 3);
-    painter.setFont(overlayFont(10));
-    painter.setPen(QColor(QStringLiteral("#F6EEDB")));
+    QColor fill = ui::dndl::ink();
+    fill.setAlpha(235);
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::edge()));
+    painter.setBrush(fill);
+    painter.drawRoundedRect(rect, ui::dndl::kShape1, ui::dndl::kShape1);
+    painter.setFont(ui::dndl::monoFont(10));
+    painter.setPen(ui::dndl::onPrimary());
     painter.drawText(rect.adjusted(9, 0, -9, 0), Qt::AlignCenter, text);
 }
 
@@ -64,7 +58,9 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.drawImage(rect(), image_);
-    painter.fillRect(rect(), QColor(12, 10, 23, 168));
+    QColor dim = ui::dndl::ink();
+    dim.setAlpha(168);
+    painter.fillRect(rect(), dim);
 
     if (!selection_.isEmpty()) {
         const QRectF selection = selection_.normalized().intersected(QRectF(rect()));
@@ -76,7 +72,7 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
                 painter.drawImage(selection, image_, pixels);
                 painter.restore();
 
-                painter.setPen(QPen(QColor(QStringLiteral("#E4FF4F")), 2.0));
+                painter.setPen(QPen(ui::dndl::focus(), 2.0));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRect(selection.adjusted(1, 1, -1, -1));
 
@@ -93,7 +89,7 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
                 const QString dimensions = QStringLiteral("%1 x %2")
                                                .arg(pixels.width())
                                                .arg(pixels.height());
-                const QFontMetricsF metrics(overlayFont(10));
+                const QFontMetricsF metrics(ui::dndl::monoFont(10));
                 const QSizeF badgeSize(metrics.horizontalAdvance(dimensions) + 22, 24);
                 QPointF badge = selection.bottomRight() + QPointF(0, 8);
                 if (badge.y() + badgeSize.height() > height())
@@ -107,7 +103,7 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
 
     if (!dragging_ && !finished_) {
         const QString message = QStringLiteral("DRAG TO SELECT   ·   ESC CANCEL");
-        const QFontMetricsF metrics(overlayFont(10));
+        const QFontMetricsF metrics(ui::dndl::monoFont(10));
         const QSizeF badgeSize(metrics.horizontalAdvance(message) + 28, 30);
         drawBadge(painter, QRectF((width() - badgeSize.width()) / 2.0, 28, badgeSize.width(),
                                   badgeSize.height()),

@@ -32,9 +32,13 @@ These are the features of the Electron edition (v1.1.x), the current stable rele
 
 `qt/` is a C++20 / Qt 6 rewrite of the desktop app. It is a working vertical slice, not a replacement for the Electron release: the Electron edition stays the stable build while the Qt tree grows its native capture and editing path.
 
-![Bugshot Qt main window](qt/docs/qt-main.png)
+![Bugshot Qt main window](qt/docs/qt-dndl-1440.png)
 
-Implemented: capture the display under the cursor; drag a region on any connected display; capture a visible top-level window from the WINDOW menu; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; UI Automation snapshot of the foreground window stored in the session and Markdown report; DNDL interface.
+*Release build, logical window 1440x900 at 125% display scaling; the PNG is 1800x1125.*
+
+Implemented: capture the display under the cursor; drag a region on any connected display; capture a visible top-level window from the WINDOW menu; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; UI Automation snapshot of the foreground window stored in the session and Markdown report; DNDL 2.0 interface built from token roles.
+
+The Qt shell follows the DNDL 2.0 object chain: the selected mark tool decides what the canvas draws, the selected mark feeds all four inspector sections, and the command, history, and session groups act on the same document. The 62px command bar, 84px tool rail, canvas, and 320px inspector are separate object surfaces rather than a generic dashboard. `qt/README.md` records the surface-by-surface object table. Colors, fonts, spacing, and shape radii come from `dreamnight-design/dist/qt/dndl_tokens.h` at configure time; the synthetic demo image keeps literal pixels because it stands in for captured content.
 
 The Qt tree also builds `bugshot_mcp`, a read-only MCP server over stdin/stdout. It speaks JSON-RPC 2.0, is not started by the GUI, and does not listen on a port. `list_sessions` returns session metadata, `read_session` validates the manifest and image path and reports byte counts and SHA-256 hashes, and `read_annotations` returns annotations. Unknown tools, absolute or parent-relative image paths, symlinks, and junctions are rejected; stdout carries protocol messages only and stderr carries the startup line. Messages are capped at 1 MiB and handled sequentially. Run `qt/build/bugshot_mcp.exe --sessions-dir <directory>`; without the flag it uses the Qt sessions directory. The server has no capture, write, or export tools.
 
@@ -46,16 +50,17 @@ Not implemented yet: tray, auto-update, zoom/pan, and an installer. The Qt inter
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
 export PATH="$MSYSTEM_PREFIX/bin:$PATH"
 cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")"
+  -DCMAKE_PREFIX_PATH="$(cygpath -m "$MSYSTEM_PREFIX")" \
+  -DBUGSHOT_DNDL_QT_DIR="$(cygpath -m "$PWD/../dreamnight-design/dist/qt")"
 cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
 To build a portable folder and zip (Qt DLLs, plugins, and the MinGW/ICU runtime closure), run `qt/scripts/package-windows.ps1` from a shell with the MSYS2 prefix on `PATH`. The script writes `qt/dist/Bugshot/` and `qt/dist/Bugshot-0.1.0-win64-portable.zip`. The checked package was extracted and started with `PATH` limited to `C:\Windows\system32;C:\Windows`; `--demo --screenshot` exited 0 and wrote a 1650x1075 PNG.
 
-`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, UI Automation snapshot round-trip plus a live probe, the asynchronous window-capture runner, and the MCP stdio server (real subprocess exchanges, unknown tools, corrupt and tampered sessions, path escapes, and junctions). Headless runs use the offscreen platform plugin. On Windows the Qt Test executable reports 32 passed, 0 failed, and 0 skipped.
+`--demo` loads a synthetic capture; `--size 1440x900` sets the window size; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, UI Automation snapshot round-trip plus a live probe, the asynchronous window-capture runner, DNDL token values, registered shortcuts and accessible tool names, and the MCP stdio server (real subprocess exchanges, unknown tools, corrupt and tampered sessions, path escapes, and junctions). Headless runs use the offscreen platform plugin. On Windows the Qt Test executable reports 34 passed, 0 failed, and 0 skipped.
 
-Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps; `PrintWindow` is synchronous and cannot be cancelled, so a target that stops responding may keep its capture worker alive after the window closes. The WINDOW menu lists visible, titled top-level windows only. The Qt MCP server is read-only and uses stdio only, so it has no authentication; it is not a replacement for the Electron HTTP/SSE server.
+Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps; `PrintWindow` is synchronous and cannot be cancelled, so a target that stops responding may keep its capture worker alive after the window closes. The WINDOW menu lists visible, titled top-level windows only. The Qt MCP server is read-only and uses stdio only, so it has no authentication; it is not a replacement for the Electron HTTP/SSE server. The DNDL interface was checked at 1440x900, 1280x820, and the 980x640 minimum on one 125% display; other scale factors, mixed-DPI desks, and a screen-reader pass remain unverified. DNDL motion tokens are unused because the Qt shell has no animated transition.
 
 ## Quick Start
 

@@ -2,6 +2,10 @@
 
 C++20 / Qt 6 implementation of Bugshot. This tree is a working vertical slice, developed alongside the Electron app at the repository root. The Electron edition remains the stable release; this one is where native capture and editing continue.
 
+![Bugshot Qt main window at 1440x900](docs/qt-dndl-1440.png)
+
+The image was captured from the Release build at a logical window size of 1440x900. Windows display scaling was 125%, so the PNG is 1800x1125 pixels. Responsive checks: [1280x820](docs/qt-dndl-1280.png) and [980x640 minimum](docs/qt-dndl-980.png).
+
 ## Current scope
 
 - Capture the display under the cursor, drag a region on any connected display, or pick a visible top-level window from the WINDOW menu.
@@ -9,9 +13,29 @@ C++20 / Qt 6 implementation of Bugshot. This tree is a working vertical slice, d
 - Undo and redo for marks and note edits.
 - Save a session, reopen the most recent one, and export PNG + Markdown + JSON.
 - Probe the foreground window with UI Automation, keep the tree in the session, and include it in the Markdown report.
-- DreamNight Design Language interface with the bundled Dela Gothic One display face.
+- DNDL 2.0 interface composed from token roles, with the bundled Dela Gothic One display face.
 
 Not implemented yet: tray icon, auto-update, zoom/pan, and an installer. The interface is English-only for now.
+
+## Interface model
+
+The window is not a themed panel. It is five object surfaces with separate jobs:
+
+| Surface | Object | Properties | Relations | Actions | Space |
+|---|---|---|---|---|---|
+| Top bar | Command set | capture source, history availability, session state | Command group selects what the canvas receives; history operates on the document; session group owns persistence | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, EXPORT | 62px high; 34px compact controls; 12px group gaps |
+| Tool rail | Mark tool | id, shortcut, checked state, icon | One checked tool at a time; the checked tool becomes the canvas pointer action | V, A, R, F, P, X or click; each button exposes an accessible name and shortcut tooltip | 84px wide; 60x64px buttons; 18px inset |
+| Canvas | Capture and marks | image bounds, viewport, selection, empty state | Marks belong to the image; chips report image size, scale, and current selection | Drag to draw; Escape cancels; Delete/Backspace removes the selected mark; tool keys switch modes | 40px gutter; 1.5px image edge; 4px hard shadow |
+| Inspector | Selected mark or document | source, dimensions, mark count, note, rectangle, UIA state | Four sections read the same selection: subject, note, automation, export | Edit the note; COPY MARKDOWN; EXPORT BUNDLE | 320px wide; 18px inset; 40px action buttons |
+| Export dialog | Directory target | current directory, selected directory | Modal child of the main window; returns the destination for the bundle | Choose a directory or cancel | Non-native Qt dialog; system title bar; standard buttons |
+
+The object chain is what drives the layout. Selecting a tool changes the canvas action, selecting a mark changes every inspector section, and saving or exporting consumes the document that the canvas edited. DNDL supplies the vocabulary and the material rules; it does not dictate a shared dashboard layout.
+
+### Tokens
+
+CMake includes `dist/qt/dndl_tokens.h` from the sibling `dreamnight-design` checkout and fails at configure time when the header is missing. `ui/dndl_style.cpp` is the only translation unit that reads token values; the window, canvas, icons, and capture overlay call that layer instead of spelling colors or font sizes. The product override for `shot` supplies the cream background, ink, blue primary, acid focus, and 1.5px edge. The default token directory is `../../dreamnight-design/dist/qt` relative to `qt`; override it with `-DBUGSHOT_DNDL_QT_DIR=<path>`.
+
+The synthetic demo image in `loadDemoDocument()` still uses literal colors. Those pixels are captured content, not interface chrome, and they are deliberately outside the token layer.
 
 ## Build
 
@@ -20,14 +44,16 @@ Windows with MSYS2 UCRT64:
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
 export PATH="$MSYSTEM_PREFIX/bin:$PATH"
-cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX"
+cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX" \
+  -DBUGSHOT_DNDL_QT_DIR="$PWD/../dreamnight-design/dist/qt"
 cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, and `--screenshot <path>` writes the window to a PNG and exits.
+Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo` loads a synthetic capture, `--size 1440x900` sets the window size, and `--screenshot <path>` writes the window to a PNG and exits.
 
-The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off.
+The tree was built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1. Qt's `uic` is not used, so CMake keeps `AUTOUIC` off. The DNDL header comes from `dreamnight-design` at configure time; it is not vendored into this repository.
 
 ## Portable package
 
@@ -70,7 +96,7 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 
 ## Tests
 
-`ctest` runs one Qt Test executable with the offscreen platform plugin. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, and the asynchronous window-capture runner. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executable reports 32 passed, 0 failed, 0 skipped.
+`ctest` runs one Qt Test executable with the offscreen platform plugin. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, the asynchronous window-capture runner, DNDL token values and interface widths, and the registered shortcuts plus accessible names of the six mark tools. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager. The MCP tests launch the server as a subprocess and cover initialize, tools/list, session listing and reading, annotations, unknown tools, corrupt and tampered sessions, path escapes, a junction fallback when symlink creation is unavailable, and the application name shared with the GUI. On Windows the executable reports 34 passed, 0 failed, 0 skipped.
 
 ## Known limits
 
@@ -81,6 +107,8 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 - The WINDOW menu only lists visible, titled top-level windows; cloaked, minimized, and untitled windows are omitted.
 - The UI Automation probe only reads the current foreground window, caps the tree at depth 4 and 200 nodes, and does not follow live changes.
 - The MCP server is read-only and stdio-only; it does not authenticate clients and is not a replacement for the Electron HTTP/SSE server.
+- The interface was checked at 1440x900, 1280x820, and the 980x640 minimum on one 125% display. Other scale factors, mixed-DPI desks, and a real screen-reader pass are unverified.
+- DNDL motion tokens are not used because the Qt shell has no animated transitions; adding animation would not be justified by the current interaction model.
 - There is no crash reporting or telemetry.
 
 ## Font

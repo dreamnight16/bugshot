@@ -6,6 +6,7 @@
 
 namespace bugshot::ui {
 
-QIcon toolIcon(const QString &name, const QColor &color = QColor(QStringLiteral("#F6EEDB")));
+// An invalid colour means the current DNDL ink token.
+QIcon toolIcon(const QString &name, const QColor &color = QColor());
 
 } // namespace bugshot::ui

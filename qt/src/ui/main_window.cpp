@@ -9,6 +9,7 @@
 #include "platform/win/window_capture.h"
 #include "ui/canvas_widget.h"
 #include "ui/capture_overlay.h"
+#include "ui/dndl_style.h"
 #include "ui/icons.h"
 #include "ui/uia_probe_runner.h"
 #include "ui/window_capture_runner.h"
@@ -19,6 +20,7 @@
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QCursor>
+#include <QDialog>
 #include <QDir>
 #include <QFileDialog>
 #include <QFont>
@@ -48,43 +50,39 @@
 namespace bugshot {
 namespace {
 
-QLabel *kicker(const QString &text)
-{
-    auto *label = new QLabel(text);
-    label->setObjectName(QStringLiteral("Kicker"));
-    return label;
-}
-
 QFrame *rule()
 {
     auto *line = new QFrame;
+    line->setObjectName(QStringLiteral("Rule"));
     line->setFrameShape(QFrame::HLine);
     line->setFixedHeight(1);
-    line->setStyleSheet(QStringLiteral("background:#2A2438;border:none;"));
     return line;
+}
+
+QWidget *sectionHeader(const QString &index, const QString &title)
+{
+    auto *row = new QWidget;
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(ui::dndl::kSpace2);
+    auto *number = new QLabel(index);
+    number->setObjectName(QStringLiteral("SectionNumber"));
+    auto *label = new QLabel(title);
+    label->setObjectName(QStringLiteral("Kicker"));
+    layout->addWidget(number);
+    layout->addWidget(label);
+    layout->addStretch(1);
+    return row;
 }
 
 QFont displayFont(qreal pixelSize)
 {
-    const QStringList families = QFontDatabase::families();
-    QFont font;
-    if (families.contains(QStringLiteral("Dela Gothic One")))
-        font.setFamily(QStringLiteral("Dela Gothic One"));
-    else if (families.contains(QStringLiteral("Segoe UI Black")))
-        font.setFamily(QStringLiteral("Segoe UI Black"));
-    else
-        font.setFamily(QStringLiteral("Segoe UI"));
-    font.setPixelSize(static_cast<int>(pixelSize));
-    font.setBold(true);
-    return font;
+    return ui::dndl::displayFont(static_cast<int>(pixelSize));
 }
 
 QFont monoFont(qreal pixelSize)
 {
-    QFont font(QStringLiteral("IBM Plex Mono"));
-    font.setStyleHint(QFont::Monospace);
-    font.setPixelSize(static_cast<int>(pixelSize));
-    return font;
+    return ui::dndl::monoFont(static_cast<int>(pixelSize));
 }
 
 int monitorUnderCursor(const platform::DesktopFrame &frame)
@@ -108,7 +106,7 @@ MainWindow::MainWindow(QWidget *parent)
     , undoStack_(new QUndoStack(this))
 {
     setWindowTitle(QStringLiteral("Bugshot"));
-    resize(1320, 860);
+    resize(1440, 900);
     setMinimumSize(980, 640);
     buildUi();
     applyStyle();
@@ -125,91 +123,138 @@ void MainWindow::buildUi()
 
     auto *header = new QFrame;
     header->setObjectName(QStringLiteral("Header"));
-    header->setFixedHeight(76);
+    header->setFixedHeight(ui::dndl::kMeasureTop);
     auto *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(24, 0, 24, 0);
-    headerLayout->setSpacing(12);
+    headerLayout->setContentsMargins(ui::dndl::kSpace4, ui::dndl::kSpace1,
+                                     ui::dndl::kSpace4, ui::dndl::kSpace1);
+    headerLayout->setSpacing(ui::dndl::kSpace3);
 
+    auto *brand = new QWidget;
+    auto *brandLayout = new QVBoxLayout(brand);
+    brandLayout->setContentsMargins(0, 0, 0, 0);
+    brandLayout->setSpacing(0);
     auto *mark = new QLabel(QStringLiteral("BUGSHOT"));
     mark->setObjectName(QStringLiteral("Wordmark"));
-    headerLayout->addWidget(mark);
-
-    auto *tagWrap = new QWidget;
-    tagWrap->setObjectName(QStringLiteral("Tag"));
-    auto *tagLayout = new QVBoxLayout(tagWrap);
-    tagLayout->setContentsMargins(0, 18, 0, 16);
-    tagLayout->setSpacing(2);
-    auto *tag = new QLabel(QStringLiteral("DESKTOP CAPTURE"));
+    auto *tag = new QLabel(QStringLiteral("CAPTURE / INSPECT"));
     tag->setObjectName(QStringLiteral("Kicker"));
-    auto *tagSub = new QLabel(QStringLiteral("QT 6 / C++20"));
-    tagSub->setObjectName(QStringLiteral("Kicker"));
-    tagSub->setStyleSheet(QStringLiteral("color:#4238FF;"));
-    tagLayout->addWidget(tag);
-    tagLayout->addWidget(tagSub);
-    headerLayout->addWidget(tagWrap);
-    headerLayout->addStretch(1);
+    brandLayout->addWidget(mark);
+    brandLayout->addWidget(tag);
+    headerLayout->addWidget(brand);
+
+    auto *captureGroup = new QFrame;
+    captureGroup->setObjectName(QStringLiteral("CommandGroup"));
+    auto *captureLayout = new QVBoxLayout(captureGroup);
+    captureLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
+    captureLayout->setSpacing(1);
+    auto *captureKicker = new QLabel(QStringLiteral("CAPTURE"));
+    captureKicker->setObjectName(QStringLiteral("Kicker"));
+    captureLayout->addWidget(captureKicker);
+    auto *captureRow = new QHBoxLayout;
+    captureRow->setContentsMargins(0, 0, 0, 0);
+    captureRow->setSpacing(ui::dndl::kSpace1);
 
     auto *capture = new QPushButton(QStringLiteral("CAPTURE"));
-    capture->setObjectName(QStringLiteral("Accent"));
+    capture->setObjectName(QStringLiteral("AccentMini"));
+    capture->setFixedHeight(ui::dndl::kCompactControlHeight);
     capture->setToolTip(QStringLiteral("Capture the display under the cursor"));
     connect(capture, &QPushButton::clicked, this, &MainWindow::captureFullScreen);
-    headerLayout->addWidget(capture);
+    captureRow->addWidget(capture);
 
     auto *region = new QPushButton(QStringLiteral("REGION"));
+    region->setObjectName(QStringLiteral("Mini"));
+    region->setFixedHeight(ui::dndl::kCompactControlHeight);
     region->setToolTip(QStringLiteral("Drag a region on any display"));
     connect(region, &QPushButton::clicked, this, &MainWindow::beginRegionCapture);
-    headerLayout->addWidget(region);
+    captureRow->addWidget(region);
 
     windowButton_ = new QPushButton(QStringLiteral("WINDOW"));
+    windowButton_->setObjectName(QStringLiteral("Mini"));
+    windowButton_->setFixedHeight(ui::dndl::kCompactControlHeight);
     windowButton_->setToolTip(QStringLiteral("Capture a visible top-level window"));
     connect(windowButton_, &QPushButton::clicked, this, &MainWindow::openWindowMenu);
-    headerLayout->addWidget(windowButton_);
+    captureRow->addWidget(windowButton_);
 
     uiaButton_ = new QPushButton(QStringLiteral("UIA"));
+    uiaButton_->setObjectName(QStringLiteral("Mini"));
+    uiaButton_->setFixedHeight(ui::dndl::kCompactControlHeight);
     uiaButton_->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
     connect(uiaButton_, &QPushButton::clicked, this, &MainWindow::probeAutomation);
-    headerLayout->addWidget(uiaButton_);
+    captureRow->addWidget(uiaButton_);
+    captureLayout->addLayout(captureRow);
+    headerLayout->addWidget(captureGroup);
 
-    auto *divider = new QFrame;
-    divider->setFrameShape(QFrame::VLine);
-    divider->setFixedWidth(1);
-    divider->setFixedHeight(28);
-    divider->setStyleSheet(QStringLiteral("background:#2A2438;border:none;"));
-    headerLayout->addWidget(divider);
+    auto *historyGroup = new QFrame;
+    historyGroup->setObjectName(QStringLiteral("HistoryGroup"));
+    auto *historyLayout = new QVBoxLayout(historyGroup);
+    historyLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
+    historyLayout->setSpacing(1);
+    auto *historyKicker = new QLabel(QStringLiteral("HISTORY"));
+    historyKicker->setObjectName(QStringLiteral("Kicker"));
+    historyLayout->addWidget(historyKicker);
+    auto *historyRow = new QHBoxLayout;
+    historyRow->setContentsMargins(0, 0, 0, 0);
+    historyRow->setSpacing(ui::dndl::kSpace1);
 
     undoButton_ = new QToolButton;
+    undoButton_->setObjectName(QStringLiteral("IconButton"));
     undoButton_->setIcon(ui::toolIcon(QStringLiteral("undo")));
     undoButton_->setIconSize(QSize(20, 20));
     undoButton_->setFixedSize(34, 34);
     undoButton_->setToolTip(QStringLiteral("Undo (Ctrl+Z)"));
     undoButton_->setEnabled(false);
     connect(undoButton_, &QToolButton::clicked, undoStack_, &QUndoStack::undo);
-    headerLayout->addWidget(undoButton_);
+    historyRow->addWidget(undoButton_);
 
     redoButton_ = new QToolButton;
+    redoButton_->setObjectName(QStringLiteral("IconButton"));
     redoButton_->setIcon(ui::toolIcon(QStringLiteral("redo")));
     redoButton_->setIconSize(QSize(20, 20));
     redoButton_->setFixedSize(34, 34);
     redoButton_->setToolTip(QStringLiteral("Redo (Ctrl+Y)"));
     redoButton_->setEnabled(false);
     connect(redoButton_, &QToolButton::clicked, undoStack_, &QUndoStack::redo);
-    headerLayout->addWidget(redoButton_);
+    historyRow->addWidget(redoButton_);
+    historyLayout->addLayout(historyRow);
+    headerLayout->addWidget(historyGroup);
+    headerLayout->addStretch(1);
+
+    auto *sessionGroup = new QFrame;
+    sessionGroup->setObjectName(QStringLiteral("SessionGroup"));
+    auto *sessionLayout = new QVBoxLayout(sessionGroup);
+    sessionLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
+    sessionLayout->setSpacing(1);
+    auto *sessionKicker = new QLabel(QStringLiteral("SESSION"));
+    sessionKicker->setObjectName(QStringLiteral("Kicker"));
+    sessionLayout->addWidget(sessionKicker);
+    auto *sessionRow = new QHBoxLayout;
+    sessionRow->setContentsMargins(0, 0, 0, 0);
+    sessionRow->setSpacing(ui::dndl::kSpace1);
 
     auto *save = new QPushButton(QStringLiteral("SAVE"));
+    save->setObjectName(QStringLiteral("Mini"));
+    save->setFixedHeight(ui::dndl::kCompactControlHeight);
     save->setToolTip(QStringLiteral("Save the editable session"));
     connect(save, &QPushButton::clicked, this, &MainWindow::saveSessionToDisk);
-    headerLayout->addWidget(save);
+    sessionRow->addWidget(save);
 
     auto *open = new QPushButton(QStringLiteral("OPEN"));
+    open->setObjectName(QStringLiteral("Mini"));
+    open->setFixedHeight(ui::dndl::kCompactControlHeight);
     open->setToolTip(QStringLiteral("Open the most recent session"));
     connect(open, &QPushButton::clicked, this, &MainWindow::openLatestSession);
-    headerLayout->addWidget(open);
+    sessionRow->addWidget(open);
 
     auto *exportButton = new QPushButton(QStringLiteral("EXPORT"));
+    exportButton->setObjectName(QStringLiteral("PrimaryMini"));
+    exportButton->setFixedHeight(ui::dndl::kCompactControlHeight);
     exportButton->setToolTip(QStringLiteral("Write PNG, Markdown and JSON"));
     connect(exportButton, &QPushButton::clicked, this, &MainWindow::exportBundle);
-    headerLayout->addWidget(exportButton);
+    sessionRow->addWidget(exportButton);
+    sessionLayout->addLayout(sessionRow);
+    headerLayout->addWidget(sessionGroup);
 
+    ui::dndl::applyHardShadow(capture, 3);
+    ui::dndl::applyHardShadow(exportButton, 3);
     root->addWidget(header);
 
     auto *body = new QWidget;
@@ -219,10 +264,17 @@ void MainWindow::buildUi()
 
     auto *rail = new QFrame;
     rail->setObjectName(QStringLiteral("Rail"));
-    rail->setFixedWidth(78);
+    rail->setFixedWidth(ui::dndl::kMeasureRail);
     auto *railLayout = new QVBoxLayout(rail);
-    railLayout->setContentsMargins(9, 16, 9, 14);
-    railLayout->setSpacing(6);
+    railLayout->setContentsMargins(ui::dndl::kSpace3, ui::dndl::kSpace4,
+                                   ui::dndl::kSpace3, ui::dndl::kSpace3);
+    railLayout->setSpacing(ui::dndl::kSpace1);
+
+    auto *railKicker = new QLabel(QStringLiteral("MARKS"));
+    railKicker->setObjectName(QStringLiteral("Kicker"));
+    railKicker->setAlignment(Qt::AlignHCenter);
+    railLayout->addWidget(railKicker);
+    railLayout->addSpacing(ui::dndl::kSpace2);
 
     toolGroup_ = new QButtonGroup(this);
     toolGroup_->setExclusive(true);
@@ -242,16 +294,17 @@ void MainWindow::buildUi()
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setIcon(ui::toolIcon(toolIcons.at(i)));
         button->setIconSize(QSize(22, 22));
-        button->setFixedSize(58, 62);
+        button->setFixedSize(60, 64);
         button->setText(toolNames.at(i));
         button->setToolTip(toolTips.at(i));
         button->setCheckable(true);
+        button->setAccessibleName(toolTips.at(i));
         toolGroup_->addButton(button, i);
         toolButtons_.append(button);
         railLayout->addWidget(button, 0, Qt::AlignHCenter);
     }
 
-    railLayout->addSpacing(10);
+    railLayout->addSpacing(ui::dndl::kSpace2);
     railLayout->addWidget(rule());
     railLayout->addStretch(1);
     auto *dndl = new QLabel(QStringLiteral("DNDL\n2.0"));
@@ -264,51 +317,68 @@ void MainWindow::buildUi()
     bodyLayout->addWidget(rail);
 
     auto *canvasScroll = new QScrollArea;
+    canvasScroll->setObjectName(QStringLiteral("CanvasScroll"));
     canvasScroll->setWidgetResizable(true);
     canvasScroll->setFrameShape(QFrame::NoFrame);
     canvasScroll->setWidget(canvas_);
     canvasScroll->setAlignment(Qt::AlignCenter);
-    canvasScroll->setStyleSheet(QStringLiteral("QScrollArea{background:#0C0A17;border:none;}"));
     bodyLayout->addWidget(canvasScroll, 1);
 
     auto *inspector = new QFrame;
     inspector->setObjectName(QStringLiteral("Inspector"));
-    inspector->setFixedWidth(310);
+    inspector->setFixedWidth(320);
     auto *inspectorLayout = new QVBoxLayout(inspector);
-    inspectorLayout->setContentsMargins(22, 24, 22, 20);
-    inspectorLayout->setSpacing(10);
+    inspectorLayout->setContentsMargins(ui::dndl::kSpace4, ui::dndl::kSpace4,
+                                        ui::dndl::kSpace4, ui::dndl::kSpace4);
+    inspectorLayout->setSpacing(ui::dndl::kSpace1);
 
-    inspectorLayout->addWidget(kicker(QStringLiteral("INSPECTOR")));
+    inspectorLayout->addWidget(sectionHeader(QStringLiteral("01"), QStringLiteral("SUBJECT")));
     sourceLabel_ = new QLabel(QStringLiteral("No capture"));
     sourceLabel_->setObjectName(QStringLiteral("Source"));
     sourceLabel_->setWordWrap(true);
     inspectorLayout->addWidget(sourceLabel_);
+    inspectorLayout->addSpacing(ui::dndl::kSpace1);
+
+    const auto propertyRow = [](const QString &name, QLabel *value) {
+        auto *row = new QWidget;
+        auto *layout = new QHBoxLayout(row);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(ui::dndl::kSpace2);
+        auto *label = new QLabel(name);
+        label->setObjectName(QStringLiteral("Kicker"));
+        layout->addWidget(label);
+        layout->addStretch(1);
+        layout->addWidget(value);
+        return row;
+    };
 
     sizeLabel_ = new QLabel(QStringLiteral("0 x 0 PX"));
     sizeLabel_->setObjectName(QStringLiteral("Mono"));
-    inspectorLayout->addWidget(sizeLabel_);
+    inspectorLayout->addWidget(propertyRow(QStringLiteral("SIZE"), sizeLabel_));
 
     marksLabel_ = new QLabel(QStringLiteral("0 MARKS"));
     marksLabel_->setObjectName(QStringLiteral("Mono"));
-    inspectorLayout->addWidget(marksLabel_);
+    inspectorLayout->addWidget(propertyRow(QStringLiteral("MARKS"), marksLabel_));
 
-    inspectorLayout->addSpacing(8);
+    inspectorLayout->addSpacing(ui::dndl::kSpace2);
     inspectorLayout->addWidget(rule());
-    inspectorLayout->addSpacing(8);
-
-    inspectorLayout->addWidget(kicker(QStringLiteral("NOTE")));
-    noteEdit_ = new QLineEdit;
-    noteEdit_->setPlaceholderText(QStringLiteral("Attach a note to the selected mark."));
-    noteEdit_->setEnabled(false);
-    inspectorLayout->addWidget(noteEdit_);
+    inspectorLayout->addSpacing(ui::dndl::kSpace2);
+    inspectorLayout->addWidget(sectionHeader(QStringLiteral("02"), QStringLiteral("NOTE")));
 
     selectionLabel_ = new QLabel(QStringLiteral("NO MARK SELECTED"));
     selectionLabel_->setObjectName(QStringLiteral("Kicker"));
     selectionLabel_->setWordWrap(true);
     inspectorLayout->addWidget(selectionLabel_);
 
-    inspectorLayout->addSpacing(12);
-    inspectorLayout->addWidget(kicker(QStringLiteral("UI AUTOMATION")));
+    noteEdit_ = new QLineEdit;
+    noteEdit_->setPlaceholderText(QStringLiteral("Attach a note to the selected mark."));
+    noteEdit_->setEnabled(false);
+    inspectorLayout->addWidget(noteEdit_);
+
+    inspectorLayout->addSpacing(ui::dndl::kSpace2);
+    inspectorLayout->addWidget(rule());
+    inspectorLayout->addSpacing(ui::dndl::kSpace2);
+    inspectorLayout->addWidget(sectionHeader(QStringLiteral("03"), QStringLiteral("AUTOMATION")));
     uiaLabel_ = new QLabel(QStringLiteral("NOT PROBED"));
     uiaLabel_->setObjectName(QStringLiteral("Kicker"));
     uiaLabel_->setWordWrap(true);
@@ -316,30 +386,33 @@ void MainWindow::buildUi()
 
     inspectorLayout->addStretch(1);
     inspectorLayout->addWidget(rule());
-    inspectorLayout->addSpacing(8);
-    inspectorLayout->addWidget(kicker(QStringLiteral("EXPORT")));
+    inspectorLayout->addSpacing(ui::dndl::kSpace2);
+    inspectorLayout->addWidget(sectionHeader(QStringLiteral("04"), QStringLiteral("EXPORT")));
 
     auto *exportBundle = new QPushButton(QStringLiteral("EXPORT BUNDLE"));
     exportBundle->setObjectName(QStringLiteral("Primary"));
+    exportBundle->setMinimumHeight(ui::dndl::kControlHeight);
     connect(exportBundle, &QPushButton::clicked, this, &MainWindow::exportBundle);
     inspectorLayout->addWidget(exportBundle);
 
     auto *copy = new QPushButton(QStringLiteral("COPY MARKDOWN"));
+    copy->setMinimumHeight(ui::dndl::kControlHeight);
     connect(copy, &QPushButton::clicked, this, &MainWindow::copyMarkdown);
     inspectorLayout->addWidget(copy);
 
     auto *exportHint = new QLabel(QStringLiteral("PNG + MARKDOWN + JSON"));
     exportHint->setObjectName(QStringLiteral("Kicker"));
     inspectorLayout->addWidget(exportHint);
+    ui::dndl::applyHardShadow(exportBundle, 4);
 
     bodyLayout->addWidget(inspector);
     root->addWidget(body, 1);
 
     auto *footer = new QFrame;
     footer->setObjectName(QStringLiteral("Footer"));
-    footer->setFixedHeight(34);
+    footer->setFixedHeight(36);
     auto *footerLayout = new QHBoxLayout(footer);
-    footerLayout->setContentsMargins(24, 0, 24, 0);
+    footerLayout->setContentsMargins(ui::dndl::kSpace4, 0, ui::dndl::kSpace4, 0);
     statusLabel_ = new QLabel(QStringLiteral("Ready. Capture a display to begin."));
     statusLabel_->setObjectName(QStringLiteral("Mono"));
     footerLayout->addWidget(statusLabel_);
@@ -372,41 +445,20 @@ void MainWindow::buildUi()
     auto *regionShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+2")), this);
     connect(regionShortcut, &QShortcut::activated, this, &MainWindow::beginRegionCapture);
 
-    resize(1320, 860);
+    auto *saveShortcut = new QShortcut(QKeySequence::Save, this);
+    connect(saveShortcut, &QShortcut::activated, this, &MainWindow::saveSessionToDisk);
+    auto *openShortcut = new QShortcut(QKeySequence::Open, this);
+    connect(openShortcut, &QShortcut::activated, this, &MainWindow::openLatestSession);
+    auto *exportShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+E")), this);
+    connect(exportShortcut, &QShortcut::activated, this, &MainWindow::exportBundle);
 }
 
 void MainWindow::applyStyle()
 {
-    setStyleSheet(QStringLiteral(R"QSS(
-QMainWindow, QWidget { background:#0C0A17; color:#F6EEDB; font-family:"M PLUS Rounded 1c","Segoe UI"; font-size:13px; }
-QLabel { background:transparent; }
-QFrame#Header { background:#12101C; border-bottom:1px solid #2A2438; }
-QWidget#Tag { background:transparent; }
-QFrame#Rail { background:#12101C; border-right:1px solid #2A2438; }
-QFrame#Inspector { background:#12101C; border-left:1px solid #2A2438; }
-QFrame#Footer { background:#12101C; border-top:1px solid #2A2438; }
-QLabel#Wordmark { font-family:"Dela Gothic One","Segoe UI Black"; font-size:21px; letter-spacing:1px; color:#F6EEDB; }
-QLabel#Kicker { color:#8B8499; font-family:"IBM Plex Mono","Consolas"; font-size:10px; }
-QLabel#Source { font-size:17px; font-weight:600; color:#F6EEDB; }
-QLabel#Mono { color:#8B8499; font-family:"IBM Plex Mono","Consolas"; font-size:11px; }
-QPushButton { border:1px solid #3B3350; background:transparent; color:#F6EEDB; padding:8px 12px; border-radius:4px; font-family:"IBM Plex Mono","Consolas"; font-size:10px; }
-QPushButton:hover { border-color:#E4FF4F; color:#E4FF4F; }
-QPushButton#Accent { background:#E4FF4F; border-color:#E4FF4F; color:#12101F; font-weight:700; }
-QPushButton#Accent:hover { background:#F0FF8A; }
-QPushButton#Primary { background:#4238FF; border-color:#6E66FF; color:#F6EEDB; font-weight:700; }
-QPushButton#Primary:hover { background:#5A51FF; }
-QPushButton:disabled { color:#5A536B; border-color:#2A2438; }
-QToolButton { border:1px solid transparent; border-radius:4px; color:#8B8499; padding:3px; font-family:"IBM Plex Mono","Consolas"; font-size:9px; }
-QToolButton:hover { color:#F6EEDB; background:#1C1828; }
-QToolButton:checked { color:#12101F; background:#E4FF4F; border-color:#E4FF4F; }
-QLineEdit { background:#0C0A17; border:1px solid #3B3350; border-radius:4px; padding:8px; color:#F6EEDB; selection-background-color:#4238FF; }
-QLineEdit:focus { border-color:#E4FF4F; }
-QLineEdit:disabled { color:#5A536B; border-color:#2A2438; }
-QMenu { background:#12101C; border:1px solid #3B3350; color:#F6EEDB; padding:4px; }
-QMenu::item { padding:7px 24px 7px 12px; }
-QMenu::item:selected { background:#E4FF4F; color:#12101F; }
-QMenu::item:disabled { color:#5A536B; }
-)QSS"));
+    // Menus, tooltips and dialogs are top-level windows; a window-local sheet would
+    // leave them on the platform theme. The application sheet keeps one token source.
+    if (qApp)
+        qApp->setStyleSheet(ui::dndl::styleSheet());
 }
 
 void MainWindow::connectSignals()
@@ -785,8 +837,13 @@ void MainWindow::exportBundle()
         return;
     }
     const QString start = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    const QString directory = QFileDialog::getExistingDirectory(
-        this, QStringLiteral("Export capture bundle"), start);
+    QFileDialog dialog(this, QStringLiteral("Export capture bundle"), start);
+    dialog.setFileMode(QFileDialog::Directory);
+    dialog.setOption(QFileDialog::ShowDirsOnly, true);
+    dialog.setOption(QFileDialog::DontUseNativeDialog, true);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString directory = dialog.selectedFiles().value(0);
     if (directory.isEmpty())
         return;
 

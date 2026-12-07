@@ -5,6 +5,8 @@
 #include "core/geometry.h"
 #include "infra/session_store.h"
 #include "ui/capture_overlay.h"
+#include "ui/dndl_style.h"
+#include "ui/icons.h"
 #include "ui/main_window.h"
 #include "ui/uia_probe_runner.h"
 #ifdef Q_OS_WIN
@@ -24,9 +26,11 @@
 #include <QLineF>
 #include <QPainter>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QToolButton>
 #include <QUndoStack>
 #include <QtTest/QtTest>
 
@@ -67,6 +71,8 @@ private slots:
     void sessionPreservesCreatedAt();
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
+    void dndlTokensDriveTheInterface();
+    void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
 };
 
@@ -532,6 +538,62 @@ void BugshotTests::regionOverlayCropsPhysicalPixels()
     QCOMPARE(arguments.at(1).toRect(), QRect(200, 200, 400, 400));
     QCOMPARE(selected.pixelColor(0, 0), QColor(QStringLiteral("#F6EEDB")));
     QCOMPARE(selected.pixelColor(399, 399), QColor(QStringLiteral("#F6EEDB")));
+}
+
+void BugshotTests::dndlTokensDriveTheInterface()
+{
+    QCOMPARE(QString::fromLatin1(dndl::tokens::kVersion), QStringLiteral("2.0.0"));
+    QCOMPARE(ui::dndl::bg(), QColor(QStringLiteral("#E9E3D2")));
+    QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#12101F")));
+    QCOMPARE(ui::dndl::primary(), QColor(QStringLiteral("#4238FF")));
+    QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#E4FF4F")));
+    QCOMPARE(ui::dndl::kMeasureRail, 84);
+    QCOMPARE(ui::dndl::kMeasureTop, 62);
+    QCOMPARE(ui::dndl::kControlHeight, 40);
+    QVERIFY(qAbs(ui::dndl::line().alphaF() - 0.16) < 0.01);
+    QCOMPARE(ui::dndl::edge(), 1.5);
+
+    const QString sheet = ui::dndl::styleSheet();
+    QVERIFY(sheet.contains(ui::dndl::cssColor("--sys-primary"), Qt::CaseInsensitive));
+    QVERIFY(sheet.contains(ui::dndl::cssColor("--sys-bg"), Qt::CaseInsensitive));
+    QVERIFY(!sheet.contains(QStringLiteral("gradient")));
+    QVERIFY(!sheet.contains(QStringLiteral("blur")));
+
+    MainWindow window;
+    QCOMPARE(window.size(), QSize(1440, 900));
+    QCOMPARE(window.minimumSize(), QSize(980, 640));
+    QVERIFY(!ui::toolIcon(QStringLiteral("pin")).isNull());
+}
+
+void BugshotTests::keyboardPathsAreLabelled()
+{
+    MainWindow window;
+    QList<QKeySequence> keys;
+    const auto shortcuts = window.findChildren<QShortcut *>();
+    for (QShortcut *shortcut : shortcuts) {
+        keys.append(shortcut->key());
+    }
+    const QList<QKeySequence> expected = {
+        QKeySequence(QStringLiteral("Ctrl+S")),
+        QKeySequence(QStringLiteral("Ctrl+O")),
+        QKeySequence(QStringLiteral("Ctrl+Shift+E")),
+        QKeySequence(QStringLiteral("Ctrl+Shift+1")),
+        QKeySequence(QStringLiteral("Ctrl+Shift+2")),
+    };
+    for (const QKeySequence &key : expected) {
+        QVERIFY2(keys.contains(key), qPrintable(key.toString()));
+    }
+
+    int checkableTools = 0;
+    const auto buttons = window.findChildren<QToolButton *>();
+    for (QToolButton *button : buttons) {
+        if (!button->isCheckable()) {
+            continue;
+        }
+        ++checkableTools;
+        QVERIFY2(!button->accessibleName().isEmpty(), qPrintable(button->toolTip()));
+    }
+    QCOMPARE(checkableTools, 6);
 }
 
 void BugshotTests::mainWindowSavesDemoSession()
