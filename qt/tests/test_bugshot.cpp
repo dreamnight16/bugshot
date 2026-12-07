@@ -10,6 +10,7 @@
 #ifdef Q_OS_WIN
 #include "platform/win/screen_capture.h"
 #include "platform/win/uia_probe.h"
+#include "ui/window_capture_runner.h"
 #endif
 
 #include <QApplication>
@@ -28,6 +29,8 @@
 #include <QThread>
 #include <QUndoStack>
 #include <QtTest/QtTest>
+
+#include <atomic>
 
 using namespace bugshot;
 
@@ -58,6 +61,9 @@ private slots:
     void sessionRejectsEscapingImage();
     void bundleWritesAllArtifacts();
     void asyncProbeRunsOffTheGuiThread();
+#ifdef Q_OS_WIN
+    void asyncWindowCaptureRunsOffTheGuiThread();
+#endif
     void sessionPreservesCreatedAt();
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
@@ -400,6 +406,44 @@ void BugshotTests::asyncProbeRunsOffTheGuiThread()
     QCOMPARE(snapshot.windowTitle, QStringLiteral("worker"));
     QTRY_VERIFY(!runner.isRunning());
 }
+
+#ifdef Q_OS_WIN
+void BugshotTests::asyncWindowCaptureRunsOffTheGuiThread()
+{
+    WindowCaptureRunner runner;
+    std::atomic<QThread *> captureThread{nullptr};
+    const QImage image = blankImage(QSize(16, 12), QColor(10, 20, 30));
+    runner.setCapture([&captureThread, image](HWND) {
+        captureThread.store(QThread::currentThread());
+        QThread::msleep(50);
+        platform::CaptureResult result;
+        result.ok = true;
+        result.image = image;
+        result.physicalRect = QRect(100, 200, 16, 12);
+        return result;
+    });
+
+    QSignalSpy started(&runner, &WindowCaptureRunner::started);
+    QSignalSpy finished(&runner, &WindowCaptureRunner::finished);
+    QVERIFY(started.isValid());
+    QVERIFY(finished.isValid());
+
+    QVERIFY(runner.start(reinterpret_cast<HWND>(quintptr(1)), QStringLiteral("Synthetic window")));
+    QVERIFY(!runner.start(reinterpret_cast<HWND>(quintptr(1)), QStringLiteral("Synthetic window")));
+    QCOMPARE(started.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 2000);
+
+    const WindowCaptureOutcome outcome =
+        finished.takeFirst().at(0).value<WindowCaptureOutcome>();
+    QVERIFY(outcome.ok);
+    QCOMPARE(outcome.title, QStringLiteral("Synthetic window"));
+    QCOMPARE(outcome.image.size(), QSize(16, 12));
+    QCOMPARE(outcome.physicalRect, QRect(100, 200, 16, 12));
+    QVERIFY(captureThread.load() != nullptr);
+    QVERIFY(captureThread.load() != QCoreApplication::instance()->thread());
+    QTRY_VERIFY(!runner.isRunning());
+}
+#endif
 
 void BugshotTests::sessionPreservesCreatedAt()
 {

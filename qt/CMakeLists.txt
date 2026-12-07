@@ -46,6 +46,7 @@ add_library(bugshot_ui STATIC
     src/ui/capture_overlay.cpp
     src/ui/icons.cpp
     src/ui/uia_probe_runner.cpp
+    src/ui/window_capture_runner.cpp
 )
 target_link_libraries(bugshot_ui PUBLIC bugshot_core)
 

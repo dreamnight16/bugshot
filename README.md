@@ -34,9 +34,9 @@ These are the features of the Electron edition (v1.1.x), the current stable rele
 
 ![Bugshot Qt main window](qt/docs/qt-main.png)
 
-Implemented: capture the display under the cursor; drag a region on any connected display; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; UI Automation snapshot of the foreground window stored in the session and Markdown report; DNDL interface.
+Implemented: capture the display under the cursor; drag a region on any connected display; capture a visible top-level window from the WINDOW menu; arrow, rectangle, freehand, numbered pin, and opaque redaction marks; undo/redo; save and reopen the latest session; export PNG + Markdown + JSON; UI Automation snapshot of the foreground window stored in the session and Markdown report; DNDL interface.
 
-Not implemented yet: window capture from the interface, MCP server, tray, auto-update, zoom/pan, and an installer. The Qt interface is English-only for now.
+Not implemented yet: MCP server, tray, auto-update, zoom/pan, and an installer. The Qt interface is English-only for now.
 
 ### Build (Windows, MSYS2 UCRT64)
 
@@ -51,9 +51,9 @@ ctest --test-dir qt/build --output-on-failure
 
 To build a portable folder and zip (Qt DLLs, plugins, and the MinGW/ICU runtime closure), run `qt/scripts/package-windows.ps1` from a shell with the MSYS2 prefix on `PATH`. The script writes `qt/dist/Bugshot/` and `qt/dist/Bugshot-0.1.0-win64-portable.zip`. The checked package was extracted and started with `PATH` limited to `C:\Windows\system32;C:\Windows`; `--demo --screenshot` exited 0 and wrote a 1650x1075 PNG.
 
-`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, and UI Automation snapshot round-trip plus a live probe. Headless runs use the offscreen platform plugin.
+`--demo` loads a synthetic capture; `--screenshot <path>` writes the window to a PNG and exits. Tests cover geometry, undo/redo, opaque redaction, session validation, bundle output, a real desktop capture, physical-pixel region cropping, UI Automation snapshot round-trip plus a live probe, and the asynchronous window-capture runner. Headless runs use the offscreen platform plugin.
 
-Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps.
+Known limits: mixed-DPI multi-monitor hardware has not been exercised; GDI capture can return black frames for protected or hardware-accelerated content; the overlay is a normal top-level window and may not cover exclusive fullscreen apps; `PrintWindow` is synchronous and cannot be cancelled, so a target that stops responding may keep its capture worker alive after the window closes. The WINDOW menu lists visible, titled top-level windows only.
 
 ## Quick Start
 

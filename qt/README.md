@@ -4,14 +4,14 @@ C++20 / Qt 6 implementation of Bugshot. This tree is a working vertical slice, d
 
 ## Current scope
 
-- Capture the display under the cursor, or drag a region on any connected display.
+- Capture the display under the cursor, drag a region on any connected display, or pick a visible top-level window from the WINDOW menu.
 - Arrow, rectangle, freehand, numbered pin, and opaque redaction marks.
 - Undo and redo for marks and note edits.
 - Save a session, reopen the most recent one, and export PNG + Markdown + JSON.
 - Probe the foreground window with UI Automation, keep the tree in the session, and include it in the Markdown report.
 - DreamNight Design Language interface with the bundled Dela Gothic One display face.
 
-Not implemented yet: window capture from the interface, MCP server, tray icon, auto-update, zoom/pan, and an installer. The interface is English-only for now.
+Not implemented yet: MCP server, tray icon, auto-update, zoom/pan, and an installer. The interface is English-only for now.
 
 ## Build
 
@@ -41,6 +41,8 @@ The checked package contained 43 files and was 35,786,408 bytes zipped. Extracte
 
 Region capture opens one frameless overlay per monitor. The drag rectangle is converted from logical coordinates to physical pixels on that monitor, cropped from the captured slice, and passed back with the physical rectangle. The overlay does not scale the screenshot, so a 125% display still selects the pixels the user saw.
 
+Window capture fills the WINDOW menu with `EnumWindows` results: visible, non-minimized, non-cloaked top-level windows that have a title and a non-empty rectangle. The selected `HWND` is captured on a worker thread, so a blocking `PrintWindow` does not stall the interface. `captureWindow()` prefers `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`, calls `PrintWindow(PW_RENDERFULLCONTENT)`, retries without the flag when the surface is blank, and falls back to `BitBlt` from the window DC. The window title becomes the session source; a failed capture keeps the current document.
+
 ## UI Automation
 
 `UIA` waits three seconds so the target window can be focused, then walks the foreground window's Control View tree (`ControlViewWalker`) through `CUIAutomation`. The tree is capped at depth 4 and 200 nodes; the inspector reports the node count, elapsed time, and whether the walk was truncated. The snapshot is written to `session.json` under `automation` and appended to the Markdown report. It is a point-in-time snapshot, not a live subscription. COM is initialized per probe with `CoInitializeEx(COINIT_APARTMENTTHREADED)`; an existing apartment with a different threading model is accepted without reinitializing.
@@ -55,19 +57,21 @@ Redactions are opaque quads drawn into the exported PNG. They are not reversible
 |------|----------|
 | `src/core` | Document, annotations, undo commands, annotation renderer |
 | `src/platform/win` | Monitor enumeration, GDI desktop capture, slicing, window capture, UI Automation probe |
-| `src/ui` | Main window, canvas, per-monitor region overlay |
+| `src/ui` | Main window, canvas, per-monitor region overlay, UI Automation and window-capture runners |
 | `src/infra` | Session and bundle serialization, Markdown |
 | `tests` | Qt Test suite, run with the offscreen platform plugin |
 
 ## Tests
 
-`ctest` runs one Qt Test executable with the offscreen platform plugin. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, and enumeration plus capture of top-level windows. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager.
+`ctest` runs one Qt Test executable with the offscreen platform plugin. It covers coordinate mapping, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot serialization and a real probe, manifest tamper rejection, path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, saving a demo session from the main window, enumeration plus capture of top-level windows, and the asynchronous window-capture runner. The desktop test skips when no display is available; it passed on the development machine. Passing `-platform offscreen` keeps the GUI tests headless; the overlay test logs a harmless `raise()` warning because that platform plugin has no window manager.
 
 ## Known limits
 
 - Multi-monitor capture is implemented per monitor, but a mixed-DPI multi-monitor desk has not been tested on hardware.
 - GDI capture can return black frames for protected or hardware-accelerated content.
 - The overlay is a normal top-level window; it may not cover exclusive fullscreen applications.
+- `PrintWindow` is synchronous and cannot be cancelled. A target that stops responding may keep its capture worker alive after the window closes, and the late result is discarded.
+- The WINDOW menu only lists visible, titled top-level windows; cloaked, minimized, and untitled windows are omitted.
 - The UI Automation probe only reads the current foreground window, caps the tree at depth 4 and 200 nodes, and does not follow live changes.
 - There is no crash reporting or telemetry.
 

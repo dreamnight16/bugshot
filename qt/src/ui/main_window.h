@@ -20,6 +20,7 @@ namespace bugshot {
 
 class CaptureOverlay;
 class UiaProbeRunner;
+class WindowCaptureRunner;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -38,6 +39,8 @@ private:
 
     void captureFullScreen();
     void beginRegionCapture();
+    void openWindowMenu();
+    void startWindowCapture(quintptr window, const QString &title);
     void closeOverlays();
     void onRegionSelected(const QImage &image, const QRect &physicalRect,
                           const QString &monitorName);
@@ -75,6 +78,8 @@ private:
     QToolButton *redoButton_ = nullptr;
     QPushButton *uiaButton_ = nullptr;
     UiaProbeRunner *uiaProbe_ = nullptr;
+    QPushButton *windowButton_ = nullptr;
+    WindowCaptureRunner *windowCapture_ = nullptr;
 
     QString sourceName_ = QStringLiteral("No capture");
     bool closing_ = false;

@@ -6,10 +6,12 @@
 #include "infra/session_store.h"
 #include "platform/win/screen_capture.h"
 #include "platform/win/uia_probe.h"
+#include "platform/win/window_capture.h"
 #include "ui/canvas_widget.h"
 #include "ui/capture_overlay.h"
 #include "ui/icons.h"
 #include "ui/uia_probe_runner.h"
+#include "ui/window_capture_runner.h"
 
 #include <QAction>
 #include <QApplication>
@@ -28,6 +30,7 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
@@ -156,6 +159,11 @@ void MainWindow::buildUi()
     region->setToolTip(QStringLiteral("Drag a region on any display"));
     connect(region, &QPushButton::clicked, this, &MainWindow::beginRegionCapture);
     headerLayout->addWidget(region);
+
+    windowButton_ = new QPushButton(QStringLiteral("WINDOW"));
+    windowButton_->setToolTip(QStringLiteral("Capture a visible top-level window"));
+    connect(windowButton_, &QPushButton::clicked, this, &MainWindow::openWindowMenu);
+    headerLayout->addWidget(windowButton_);
 
     uiaButton_ = new QPushButton(QStringLiteral("UIA"));
     uiaButton_->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
@@ -394,6 +402,10 @@ QToolButton:checked { color:#12101F; background:#E4FF4F; border-color:#E4FF4F; }
 QLineEdit { background:#0C0A17; border:1px solid #3B3350; border-radius:4px; padding:8px; color:#F6EEDB; selection-background-color:#4238FF; }
 QLineEdit:focus { border-color:#E4FF4F; }
 QLineEdit:disabled { color:#5A536B; border-color:#2A2438; }
+QMenu { background:#12101C; border:1px solid #3B3350; color:#F6EEDB; padding:4px; }
+QMenu::item { padding:7px 24px 7px 12px; }
+QMenu::item:selected { background:#E4FF4F; color:#12101F; }
+QMenu::item:disabled { color:#5A536B; }
 )QSS"));
 }
 
@@ -455,6 +467,22 @@ void MainWindow::connectSignals()
                       .arg(snapshot.windowTitle)
                       .arg(snapshot.elapsedMs));
     });
+
+    windowCapture_ = new WindowCaptureRunner(this);
+    windowCapture_->setCapture([](HWND window) { return platform::captureWindow(window); });
+    connect(windowCapture_, &WindowCaptureRunner::finished, this,
+            [this](const WindowCaptureOutcome &outcome) {
+                if (closing_)
+                    return;
+                if (windowButton_)
+                    windowButton_->setEnabled(true);
+                if (!outcome.ok) {
+                    setStatus(QStringLiteral("Window capture failed: %1. The current document was kept.")
+                                  .arg(outcome.error));
+                    return;
+                }
+                setCapture(outcome.image, outcome.title);
+            });
 #endif
 }
 
@@ -544,12 +572,66 @@ void MainWindow::probeAutomation()
 #endif
 }
 
+void MainWindow::openWindowMenu()
+{
+#ifdef Q_OS_WIN
+    if (closing_ || !windowCapture_ || windowCapture_->isRunning())
+        return;
+    const QList<platform::TopLevelWindow> windows = platform::enumerateTopLevelWindows();
+    if (windows.isEmpty()) {
+        setStatus(QStringLiteral("No capturable top-level windows were found."));
+        return;
+    }
+
+    QMenu menu(this);
+    menu.setMinimumWidth(360);
+    for (const platform::TopLevelWindow &window : windows) {
+        QString label = window.title;
+        label.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        if (label.size() > 72)
+            label = label.left(69) + QStringLiteral("...");
+        QAction *action = menu.addAction(label);
+        action->setToolTip(window.title);
+        const quintptr handle = reinterpret_cast<quintptr>(window.handle);
+        connect(action, &QAction::triggered, this, [this, handle, title = window.title] {
+            startWindowCapture(handle, title);
+        });
+    }
+    if (windowButton_)
+        menu.exec(windowButton_->mapToGlobal(QPoint(0, windowButton_->height())));
+#else
+    setStatus(QStringLiteral("Window capture is only implemented on Windows."));
+#endif
+}
+
+void MainWindow::startWindowCapture(quintptr window, const QString &title)
+{
+#ifdef Q_OS_WIN
+    if (closing_ || !windowCapture_ || windowCapture_->isRunning())
+        return;
+    if (windowButton_)
+        windowButton_->setEnabled(false);
+    setStatus(QStringLiteral("Capturing window \"%1\"...").arg(title));
+    if (!windowCapture_->start(reinterpret_cast<HWND>(window), title)) {
+        if (windowButton_)
+            windowButton_->setEnabled(true);
+        setStatus(QStringLiteral("Window capture could not start; another capture is running."));
+    }
+#else
+    Q_UNUSED(window)
+    Q_UNUSED(title)
+    setStatus(QStringLiteral("Window capture is only implemented on Windows."));
+#endif
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     closing_ = true;
     uiaTimerPending_ = false;
     if (uiaButton_)
         uiaButton_->setEnabled(false);
+    if (windowButton_)
+        windowButton_->setEnabled(false);
     QMainWindow::closeEvent(event);
 }
 
