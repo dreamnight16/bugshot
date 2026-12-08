@@ -231,9 +231,9 @@ void MainWindow::buildUi()
     header->setObjectName(QStringLiteral("Header"));
     header->setFixedHeight(ui::dndl::kMeasureTop);
     auto *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(ui::dndl::kSpace4, ui::dndl::kSpace1,
-                                     ui::dndl::kSpace4, ui::dndl::kSpace1);
-    headerLayout->setSpacing(ui::dndl::kSpace3);
+    headerLayout->setContentsMargins(ui::dndl::kSpace4, ui::dndl::kSpace2,
+                                     ui::dndl::kSpace4, ui::dndl::kSpace2);
+    headerLayout->setSpacing(ui::dndl::kSpace4);
 
     auto *brand = new QWidget;
     auto *brandLayout = new QVBoxLayout(brand);
@@ -250,8 +250,8 @@ void MainWindow::buildUi()
     auto *captureGroup = new QFrame;
     captureGroup->setObjectName(QStringLiteral("CommandGroup"));
     auto *captureLayout = new QVBoxLayout(captureGroup);
-    captureLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
-    captureLayout->setSpacing(1);
+    captureLayout->setContentsMargins(ui::dndl::kSpace3, 0, 0, 0);
+    captureLayout->setSpacing(0);
     auto *captureKicker = new QLabel(QStringLiteral("CAPTURE"));
     captureKicker->setObjectName(QStringLiteral("Kicker"));
     captureLayout->addWidget(captureKicker);
@@ -261,28 +261,28 @@ void MainWindow::buildUi()
 
     auto *capture = new QPushButton(QStringLiteral("CAPTURE"));
     capture->setObjectName(QStringLiteral("AccentMini"));
-    capture->setFixedHeight(ui::dndl::kCompactControlHeight);
+    capture->setFixedHeight(ui::dndl::kControlSm);
     capture->setToolTip(QStringLiteral("Capture the display under the cursor"));
     connect(capture, &QPushButton::clicked, this, &MainWindow::captureFullScreen);
     captureRow->addWidget(capture);
 
     auto *region = new QPushButton(QStringLiteral("REGION"));
     region->setObjectName(QStringLiteral("Mini"));
-    region->setFixedHeight(ui::dndl::kCompactControlHeight);
+    region->setFixedHeight(ui::dndl::kControlSm);
     region->setToolTip(QStringLiteral("Drag a region on any display"));
     connect(region, &QPushButton::clicked, this, &MainWindow::beginRegionCapture);
     captureRow->addWidget(region);
 
     windowButton_ = new QPushButton(QStringLiteral("WINDOW"));
     windowButton_->setObjectName(QStringLiteral("Mini"));
-    windowButton_->setFixedHeight(ui::dndl::kCompactControlHeight);
+    windowButton_->setFixedHeight(ui::dndl::kControlSm);
     windowButton_->setToolTip(QStringLiteral("Capture a visible top-level window"));
     connect(windowButton_, &QPushButton::clicked, this, &MainWindow::openWindowMenu);
     captureRow->addWidget(windowButton_);
 
     uiaButton_ = new QPushButton(QStringLiteral("UIA"));
     uiaButton_->setObjectName(QStringLiteral("Mini"));
-    uiaButton_->setFixedHeight(ui::dndl::kCompactControlHeight);
+    uiaButton_->setFixedHeight(ui::dndl::kControlSm);
     uiaButton_->setToolTip(QStringLiteral("Probe the foreground window with UI Automation"));
     connect(uiaButton_, &QPushButton::clicked, this, &MainWindow::probeAutomation);
     captureRow->addWidget(uiaButton_);
@@ -292,8 +292,8 @@ void MainWindow::buildUi()
     auto *historyGroup = new QFrame;
     historyGroup->setObjectName(QStringLiteral("HistoryGroup"));
     auto *historyLayout = new QVBoxLayout(historyGroup);
-    historyLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
-    historyLayout->setSpacing(1);
+    historyLayout->setContentsMargins(ui::dndl::kSpace3, 0, 0, 0);
+    historyLayout->setSpacing(0);
     auto *historyKicker = new QLabel(QStringLiteral("HISTORY"));
     historyKicker->setObjectName(QStringLiteral("Kicker"));
     historyLayout->addWidget(historyKicker);
@@ -304,8 +304,8 @@ void MainWindow::buildUi()
     undoButton_ = new QToolButton;
     undoButton_->setObjectName(QStringLiteral("IconButton"));
     undoButton_->setIcon(ui::toolIcon(QStringLiteral("undo")));
-    undoButton_->setIconSize(QSize(20, 20));
-    undoButton_->setFixedSize(34, 34);
+    undoButton_->setIconSize(QSize(16, 16));
+    undoButton_->setFixedSize(ui::dndl::kControlSm, ui::dndl::kControlSm);
     undoButton_->setToolTip(QStringLiteral("Undo (Ctrl+Z)"));
     undoButton_->setEnabled(false);
     connect(undoButton_, &QToolButton::clicked, undoStack_, &QUndoStack::undo);
@@ -314,8 +314,8 @@ void MainWindow::buildUi()
     redoButton_ = new QToolButton;
     redoButton_->setObjectName(QStringLiteral("IconButton"));
     redoButton_->setIcon(ui::toolIcon(QStringLiteral("redo")));
-    redoButton_->setIconSize(QSize(20, 20));
-    redoButton_->setFixedSize(34, 34);
+    redoButton_->setIconSize(QSize(16, 16));
+    redoButton_->setFixedSize(ui::dndl::kControlSm, ui::dndl::kControlSm);
     redoButton_->setToolTip(QStringLiteral("Redo (Ctrl+Y)"));
     redoButton_->setEnabled(false);
     connect(redoButton_, &QToolButton::clicked, undoStack_, &QUndoStack::redo);
@@ -327,8 +327,8 @@ void MainWindow::buildUi()
     auto *sessionGroup = new QFrame;
     sessionGroup->setObjectName(QStringLiteral("SessionGroup"));
     auto *sessionLayout = new QVBoxLayout(sessionGroup);
-    sessionLayout->setContentsMargins(ui::dndl::kSpace2, 2, ui::dndl::kSpace2, 2);
-    sessionLayout->setSpacing(1);
+    sessionLayout->setContentsMargins(ui::dndl::kSpace3, 0, 0, 0);
+    sessionLayout->setSpacing(0);
     auto *sessionKicker = new QLabel(QStringLiteral("SESSION"));
     sessionKicker->setObjectName(QStringLiteral("Kicker"));
     sessionLayout->addWidget(sessionKicker);
@@ -338,37 +338,43 @@ void MainWindow::buildUi()
 
     auto *save = new QPushButton(QStringLiteral("SAVE"));
     save->setObjectName(QStringLiteral("Mini"));
-    save->setFixedHeight(ui::dndl::kCompactControlHeight);
+    save->setFixedHeight(ui::dndl::kControlSm);
     save->setToolTip(QStringLiteral("Save the editable session"));
     connect(save, &QPushButton::clicked, this, &MainWindow::saveSessionToDisk);
     sessionRow->addWidget(save);
 
     auto *open = new QPushButton(QStringLiteral("OPEN"));
     open->setObjectName(QStringLiteral("Mini"));
-    open->setFixedHeight(ui::dndl::kCompactControlHeight);
+    open->setFixedHeight(ui::dndl::kControlSm);
     open->setToolTip(QStringLiteral("Open the most recent session"));
     connect(open, &QPushButton::clicked, this, &MainWindow::openLatestSession);
     sessionRow->addWidget(open);
 
-    auto *library = new QPushButton(QStringLiteral("LIBRARY"));
-    library->setObjectName(QStringLiteral("Mini"));
-    library->setFixedHeight(ui::dndl::kCompactControlHeight);
-    library->setToolTip(QStringLiteral("Browse saved sessions (Ctrl+L)"));
-    library->setAccessibleName(QStringLiteral("Open the session library"));
-    connect(library, &QPushButton::clicked, this, &MainWindow::showSessionLibrary);
-    sessionRow->addWidget(library);
+    libraryButton_ = new QPushButton(QStringLiteral("LIBRARY"));
+    libraryButton_->setObjectName(QStringLiteral("Mini"));
+    libraryButton_->setFixedHeight(ui::dndl::kControlSm);
+    libraryButton_->setToolTip(QStringLiteral("Browse saved sessions (Ctrl+L)"));
+    libraryButton_->setAccessibleName(QStringLiteral("Open the session library"));
+    connect(libraryButton_, &QPushButton::clicked, this, &MainWindow::showSessionLibrary);
+    sessionRow->addWidget(libraryButton_);
 
     auto *exportButton = new QPushButton(QStringLiteral("EXPORT"));
     exportButton->setObjectName(QStringLiteral("PrimaryMini"));
-    exportButton->setFixedHeight(ui::dndl::kCompactControlHeight);
+    exportButton->setFixedHeight(ui::dndl::kControlSm);
     exportButton->setToolTip(QStringLiteral("Write PNG, Markdown and JSON"));
     connect(exportButton, &QPushButton::clicked, this, &MainWindow::exportBundle);
     sessionRow->addWidget(exportButton);
     sessionLayout->addLayout(sessionRow);
     headerLayout->addWidget(sessionGroup);
 
-    ui::dndl::applyHardShadow(capture, 3);
-    ui::dndl::applyHardShadow(exportButton, 3);
+    themeButton_ = new QPushButton;
+    themeButton_->setObjectName(QStringLiteral("Mini"));
+    themeButton_->setFixedHeight(ui::dndl::kControlSm);
+    themeButton_->setAccessibleName(QStringLiteral("Toggle the DNDL theme"));
+    connect(themeButton_, &QPushButton::clicked, this, &MainWindow::applyTheme);
+    headerLayout->addWidget(themeButton_, 0, Qt::AlignBottom);
+    refreshThemeButton();
+
     root->addWidget(header);
 
     editorPage_ = new QWidget;
@@ -406,10 +412,11 @@ void MainWindow::buildUi()
 
     for (int i = 0; i < toolNames.size(); ++i) {
         auto *button = new QToolButton;
+        button->setObjectName(QStringLiteral("RailTool"));
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setIcon(ui::toolIcon(toolIcons.at(i)));
-        button->setIconSize(QSize(22, 22));
-        button->setFixedSize(60, 64);
+        button->setIconSize(QSize(20, 20));
+        button->setFixedSize(ui::dndl::kMeasureRail - 2 * ui::dndl::kSpace2, ui::dndl::kControlLg);
         button->setText(toolNames.at(i));
         button->setToolTip(toolTips.at(i));
         button->setCheckable(true);
@@ -422,7 +429,7 @@ void MainWindow::buildUi()
     railLayout->addSpacing(ui::dndl::kSpace2);
     railLayout->addWidget(rule());
     railLayout->addStretch(1);
-    auto *dndl = new QLabel(QStringLiteral("DNDL\n2.0"));
+    auto *dndl = new QLabel(QStringLiteral("DNDL\n3.0"));
     dndl->setObjectName(QStringLiteral("Kicker"));
     dndl->setAlignment(Qt::AlignCenter);
     railLayout->addWidget(dndl);
@@ -468,11 +475,11 @@ void MainWindow::buildUi()
     };
 
     sizeLabel_ = new QLabel(QStringLiteral("0 x 0 PX"));
-    sizeLabel_->setObjectName(QStringLiteral("Mono"));
+    sizeLabel_->setObjectName(QStringLiteral("Digit"));
     inspectorLayout->addWidget(propertyRow(QStringLiteral("SIZE"), sizeLabel_));
 
     marksLabel_ = new QLabel(QStringLiteral("0 MARKS"));
-    marksLabel_->setObjectName(QStringLiteral("Mono"));
+    marksLabel_->setObjectName(QStringLiteral("Digit"));
     inspectorLayout->addWidget(propertyRow(QStringLiteral("MARKS"), marksLabel_));
 
     inspectorLayout->addSpacing(ui::dndl::kSpace2);
@@ -506,19 +513,18 @@ void MainWindow::buildUi()
 
     auto *exportBundle = new QPushButton(QStringLiteral("EXPORT BUNDLE"));
     exportBundle->setObjectName(QStringLiteral("Primary"));
-    exportBundle->setMinimumHeight(ui::dndl::kControlHeight);
+    exportBundle->setMinimumHeight(ui::dndl::kControlMd);
     connect(exportBundle, &QPushButton::clicked, this, &MainWindow::exportBundle);
     inspectorLayout->addWidget(exportBundle);
 
     auto *copy = new QPushButton(QStringLiteral("COPY MARKDOWN"));
-    copy->setMinimumHeight(ui::dndl::kControlHeight);
+    copy->setMinimumHeight(ui::dndl::kControlSm);
     connect(copy, &QPushButton::clicked, this, &MainWindow::copyMarkdown);
     inspectorLayout->addWidget(copy);
 
     auto *exportHint = new QLabel(QStringLiteral("PNG + MARKDOWN + JSON"));
     exportHint->setObjectName(QStringLiteral("Kicker"));
     inspectorLayout->addWidget(exportHint);
-    ui::dndl::applyHardShadow(exportBundle, 4);
 
     bodyLayout->addWidget(inspector);
 
@@ -528,13 +534,18 @@ void MainWindow::buildUi()
     library_ = new SessionLibrary(infra::sessionsRootPath());
     connect(library_, &SessionLibrary::openRequested, this,
             &MainWindow::openSessionFromLibrary);
-    connect(library_, &SessionLibrary::closeRequested, this, &MainWindow::hideSessionLibrary);
+    connect(library_, &SessionLibrary::closeRequested, this, [this] {
+        hideSessionLibrary();
+        // Esc/close returns focus to the trigger instead of dropping it on the canvas.
+        if (libraryButton_)
+            libraryButton_->setFocus(Qt::OtherFocusReason);
+    });
     bodyStack_->addWidget(library_);
     root->addWidget(bodyStack_, 1);
 
     auto *footer = new QFrame;
     footer->setObjectName(QStringLiteral("Footer"));
-    footer->setFixedHeight(36);
+    footer->setFixedHeight(ui::dndl::kControlSm);
     auto *footerLayout = new QHBoxLayout(footer);
     footerLayout->setContentsMargins(ui::dndl::kSpace4, 0, ui::dndl::kSpace4, 0);
     statusLabel_ = new QLabel(QStringLiteral("Ready. Capture a display to begin."));
@@ -542,7 +553,7 @@ void MainWindow::buildUi()
     footerLayout->addWidget(statusLabel_);
     footerLayout->addStretch(1);
     zoomLabel_ = new QLabel(QStringLiteral("NO VIEW"));
-    zoomLabel_->setObjectName(QStringLiteral("Mono"));
+    zoomLabel_->setObjectName(QStringLiteral("Digit"));
     footerLayout->addWidget(zoomLabel_);
     footerLayout->addSpacing(ui::dndl::kSpace2);
     shortcutsLabel_ =
@@ -580,6 +591,17 @@ void MainWindow::buildUi()
     connect(openShortcut, &QShortcut::activated, this, &MainWindow::openLatestSession);
     auto *libraryShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+L")), this);
     connect(libraryShortcut, &QShortcut::activated, this, &MainWindow::showSessionLibrary);
+    auto *escapeShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    connect(escapeShortcut, &QShortcut::activated, this, [this] {
+        if (library_ && bodyStack_ && bodyStack_->currentWidget() == library_) {
+            hideSessionLibrary();
+            if (libraryButton_)
+                libraryButton_->setFocus(Qt::OtherFocusReason);
+            return;
+        }
+        if (QWidget *popup = QApplication::activePopupWidget())
+            popup->close();
+    });
     auto *exportShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+E")), this);
     connect(exportShortcut, &QShortcut::activated, this, &MainWindow::exportBundle);
 
@@ -614,9 +636,56 @@ void MainWindow::buildUi()
 void MainWindow::applyStyle()
 {
     // Menus, tooltips and dialogs are top-level windows; a window-local sheet would
-    // leave them on the platform theme. The application sheet keeps one token source.
+    // leave them on the platform theme. The application sheet keeps one token source,
+    // rebuilt per theme because Qt has no custom-property cascade.
     if (qApp)
-        qApp->setStyleSheet(ui::dndl::styleSheet());
+        qApp->setStyleSheet(ui::dndl::styleSheet(ui::dndl::theme()));
+}
+
+void MainWindow::refreshThemeButton()
+{
+    if (!themeButton_)
+        return;
+    const bool dark = ui::dndl::isDark();
+    themeButton_->setText(dark ? QStringLiteral("THEME · TERMINAL")
+                               : QStringLiteral("THEME · PAPER"));
+    themeButton_->setToolTip(dark
+                                 ? QStringLiteral("Switch to the paper theme")
+                                 : QStringLiteral("Switch to the terminal theme"));
+}
+
+void MainWindow::applyTheme()
+{
+    ui::dndl::toggleTheme();
+    applyStyle();
+    refreshIcons();
+    refreshThemeButton();
+    if (canvas_)
+        canvas_->update();
+    if (library_)
+        library_->refresh();
+    setStatus(ui::dndl::isDark() ? QStringLiteral("Terminal theme.")
+                                 : QStringLiteral("Paper theme."));
+}
+
+void MainWindow::refreshIcons()
+{
+    const QStringList names{QStringLiteral("select"), QStringLiteral("arrow"),
+                            QStringLiteral("rect"), QStringLiteral("ink"),
+                            QStringLiteral("pin"), QStringLiteral("redact")};
+    for (int i = 0; i < toolButtons_.size() && i < names.size(); ++i)
+        toolButtons_.at(i)->setIcon(ui::toolIcon(names.at(i)));
+    if (undoButton_)
+        undoButton_->setIcon(ui::toolIcon(QStringLiteral("undo")));
+    if (redoButton_)
+        redoButton_->setIcon(ui::toolIcon(QStringLiteral("redo")));
+    if (trayCaptureAction_)
+        trayCaptureAction_->setIcon(ui::toolIcon(QStringLiteral("capture")));
+    if (trayRegionAction_)
+        trayRegionAction_->setIcon(ui::toolIcon(QStringLiteral("region")));
+    QApplication::setWindowIcon(ui::applicationIcon());
+    if (trayIcon_)
+        trayIcon_->setIcon(ui::applicationIcon());
 }
 
 void MainWindow::connectSignals()

@@ -1,5 +1,7 @@
 #include "infra/session_store.h"
 
+#include "scratch_dir.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -11,7 +13,6 @@
 #include <QJsonParseError>
 #include <QProcess>
 #include <QStringList>
-#include <QTemporaryDir>
 #include <QtTest/QtTest>
 
 #ifdef Q_OS_WIN
@@ -219,7 +220,7 @@ private slots:
 
 void McpStdioTests::initializeAndListTools()
 {
-    QTemporaryDir temp;
+    ScratchDir temp;
     QVERIFY(temp.isValid());
     const QString root = temp.path() + QStringLiteral("/sessions");
     QVERIFY(QDir().mkpath(root));
@@ -293,7 +294,7 @@ void McpStdioTests::versionUsesGuiApplicationName()
 
 void McpStdioTests::listsAndReadsSavedSession()
 {
-    QTemporaryDir temp;
+    ScratchDir temp;
     QVERIFY(temp.isValid());
     const QString root = temp.path() + QStringLiteral("/sessions");
     QVERIFY(QDir().mkpath(root));
@@ -370,7 +371,7 @@ void McpStdioTests::listsAndReadsSavedSession()
 
 void McpStdioTests::rejectsUnknownToolAndCorruptSession()
 {
-    QTemporaryDir temp;
+    ScratchDir temp;
     QVERIFY(temp.isValid());
     const QString root = temp.path() + QStringLiteral("/sessions");
     QVERIFY(QDir().mkpath(root));
@@ -456,7 +457,7 @@ void McpStdioTests::rejectsUnknownToolAndCorruptSession()
 
 void McpStdioTests::rejectsEscapingImagePath()
 {
-    QTemporaryDir temp;
+    ScratchDir temp;
     QVERIFY(temp.isValid());
     const QString root = temp.path() + QStringLiteral("/sessions");
     QVERIFY(QDir().mkpath(root));
@@ -511,7 +512,7 @@ void McpStdioTests::rejectsEscapingImagePath()
 
 void McpStdioTests::rejectsSymlinkedSession()
 {
-    QTemporaryDir temp;
+    ScratchDir temp;
     QVERIFY(temp.isValid());
     const QString root = temp.path() + QStringLiteral("/sessions");
     QVERIFY(QDir().mkpath(root));

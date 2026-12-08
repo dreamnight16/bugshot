@@ -37,10 +37,10 @@ void drawChip(QPainter &painter, const QRectF &rect, const QString &text, const 
         surface = ui::dndl::ink();
         surface.setAlpha(230);
     }
-    painter.setPen(QPen(ui::dndl::lineStrong(), 1.0));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
     painter.setBrush(surface);
-    painter.drawRoundedRect(rect, ui::dndl::kShape1, ui::dndl::kShape1);
-    painter.setFont(ui::dndl::monoFont(10));
+    painter.drawRect(rect);
+    painter.setFont(ui::dndl::monoFont(ui::dndl::fontSize("--d3-fs-2xs", 0)));
     painter.setPen(textColor);
     painter.drawText(rect.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
@@ -100,8 +100,10 @@ qreal CanvasWidget::fitScale() const
 {
     if (!document_->hasImage() || size().isEmpty())
         return 0.0;
+    // The inset stays on the control scale so the fit factor follows the shell
+    // geometry: 1440 - rail 56 - inspector 320 - 2 * control-md 40 = 76.875% of 1280.
     const Viewport fitted =
-        viewportFor(document_->image().size(), size(), ui::dndl::kControlHeight);
+        viewportFor(document_->image().size(), size(), ui::dndl::kControlMd);
     return fitted.valid() ? fitted.scale : 0.0;
 }
 
@@ -245,10 +247,10 @@ QPointF CanvasWidget::toImage(const QPointF &widgetPoint) const
 QColor CanvasWidget::colorForCurrentTool() const
 {
     if (tool_ == Tool::Pin)
-        return ui::dndl::coral();
+        return ui::dndl::danger();
     if (tool_ == Tool::Redaction)
         return QColor(Qt::black);
-    return ui::dndl::primary();
+    return ui::dndl::signal();
 }
 
 Annotation CanvasWidget::buildPreview() const
@@ -269,12 +271,12 @@ Annotation CanvasWidget::buildPreview() const
 void CanvasWidget::drawEmptyState(QPainter &painter)
 {
     const QRectF frame(width() / 2.0 - 240, height() / 2.0 - 150, 480, 300);
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::edge()));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
     painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(frame, ui::dndl::kShape2, ui::dndl::kShape2);
+    painter.drawRect(frame);
 
-    const QColor acid = ui::dndl::focus();
-    painter.setPen(QPen(acid, 2.0));
+    const QColor accent = ui::dndl::signal();
+    painter.setPen(QPen(accent, 2.0));
     const qreal tick = 18.0;
     painter.drawLine(frame.topLeft(), frame.topLeft() + QPointF(tick, 0));
     painter.drawLine(frame.topLeft(), frame.topLeft() + QPointF(0, tick));
@@ -291,20 +293,20 @@ void CanvasWidget::drawEmptyState(QPainter &painter)
     painter.drawLine(QPointF(width() / 2.0, height() / 2.0 - 76),
                      QPointF(width() / 2.0, height() / 2.0 - 36));
 
-    painter.setFont(ui::dndl::displayFont(30));
+    painter.setFont(ui::dndl::displayFont(ui::dndl::fontSize("--d3-fs-3xl", 0)));
     painter.setPen(ui::dndl::ink());
     painter.drawText(QRectF(frame.left(), height() / 2.0 - 20, frame.width(), 44),
                      Qt::AlignHCenter | Qt::AlignVCenter, QStringLiteral("NO CAPTURE YET"));
 
-    painter.setFont(ui::dndl::uiFont(11));
-    painter.setPen(ui::dndl::muted());
+    painter.setFont(ui::dndl::sansFont(ui::dndl::fontSize("--d3-fs-sm", 0)));
+    painter.setPen(ui::dndl::ink2());
     painter.drawText(QRectF(frame.left() + 40, height() / 2.0 + 30, frame.width() - 80, 48),
                      Qt::AlignHCenter | Qt::TextWordWrap,
                      QStringLiteral("Freeze a display with CAPTURE, or drag a region with REGION. "
                                     "Marks stay editable until you export."));
 
     drawChip(painter, QRectF(frame.center().x() - 88, frame.bottom() - 44, 176, 26),
-             QStringLiteral("CTRL+SHIFT+1  /  2"), ui::dndl::focus());
+             QStringLiteral("CTRL+SHIFT+1  /  2"), ui::dndl::onInk());
 }
 
 void CanvasWidget::drawImage(QPainter &painter)
@@ -316,7 +318,7 @@ void CanvasWidget::drawImage(QPainter &painter)
 
     QColor shadowColor = ui::dndl::ink();
     shadowColor.setAlpha(70);
-    const QRectF shadow = target.translated(ui::dndl::kShape1, ui::dndl::kShape1);
+    const QRectF shadow = target.translated(ui::dndl::kSpace05, ui::dndl::kSpace05);
     painter.fillRect(shadow, shadowColor);
     painter.drawImage(target, document_->image());
 
@@ -330,7 +332,7 @@ void CanvasWidget::drawImage(QPainter &painter)
     }
     painter.restore();
 
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::edge()));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(target);
 
@@ -341,22 +343,20 @@ void CanvasWidget::drawImage(QPainter &painter)
     // at 100% and take any chip anchored to its corner off screen. The bottom
     // margin leaves the capture header readable when the view is fitted.
     const qreal hudY = height() - 40;
-    drawChip(painter, QRectF(18, hudY, 150, 22), dimensions, ui::dndl::onPrimary());
+    drawChip(painter, QRectF(18, hudY, 150, 22), dimensions, ui::dndl::onInk());
     drawChip(painter, QRectF(176, hudY, 128, 22),
              QStringLiteral("%1%  %2")
                  .arg(qRound(view.scale * 100.0))
                  .arg(fitMode_ ? QStringLiteral("FIT") : QStringLiteral("MANUAL")),
-             ui::dndl::focus());
+             ui::dndl::onInk());
 }
 
 void CanvasWidget::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), ui::dndl::bg());
+    painter.fillRect(rect(), ui::dndl::surfaceSunken());
 
-    QColor grid = ui::dndl::ink();
-    grid.setAlpha(22);
-    painter.setPen(QPen(grid, 1.0));
+    painter.setPen(QPen(ui::dndl::line(), ui::dndl::px("--d3-border")));
     for (int x = 24; x < width(); x += 32) {
         for (int y = 24; y < height(); y += 32)
             painter.drawPoint(x, y);

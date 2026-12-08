@@ -94,7 +94,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     auto *closeButton = new QPushButton(QStringLiteral("BACK TO CANVAS"));
     closeButton->setObjectName(QStringLiteral("Mini"));
     closeButton->setAccessibleName(QStringLiteral("Close the session library"));
-    closeButton->setFixedHeight(ui::dndl::kCompactControlHeight);
+    closeButton->setFixedHeight(ui::dndl::kControlSm);
     connect(closeButton, &QPushButton::clicked, this, &SessionLibrary::closeRequested);
     headerActions->addWidget(closeButton);
     header->addLayout(headerActions);
@@ -162,7 +162,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
 
     auto *detail = new QFrame;
     detail->setObjectName(QStringLiteral("LibraryDetail"));
-    detail->setFixedWidth(310);
+    detail->setFixedWidth(320);
     auto *detailLayout = new QVBoxLayout(detail);
     detailLayout->setContentsMargins(ui::dndl::kSpace3, ui::dndl::kSpace3,
                                      ui::dndl::kSpace3, ui::dndl::kSpace3);
@@ -189,13 +189,13 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     detailLayout->addWidget(selectedState_);
 
     capturedValue_ = new QLabel(QStringLiteral("—"));
-    capturedValue_->setObjectName(QStringLiteral("Mono"));
+    capturedValue_->setObjectName(QStringLiteral("Digit"));
     detailLayout->addWidget(propertyRow(QStringLiteral("CAPTURED"), capturedValue_));
     sizeValue_ = new QLabel(QStringLiteral("—"));
-    sizeValue_->setObjectName(QStringLiteral("Mono"));
+    sizeValue_->setObjectName(QStringLiteral("Digit"));
     detailLayout->addWidget(propertyRow(QStringLiteral("SIZE"), sizeValue_));
     marksValue_ = new QLabel(QStringLiteral("—"));
-    marksValue_->setObjectName(QStringLiteral("Mono"));
+    marksValue_->setObjectName(QStringLiteral("Digit"));
     detailLayout->addWidget(propertyRow(QStringLiteral("MARKS"), marksValue_));
 
     preview_ = new QLabel(QStringLiteral("NO PREVIEW"));
@@ -242,8 +242,9 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     // same surface as the main window footer so muted text keeps its contrast.
     auto *footerFrame = new QFrame;
     footerFrame->setObjectName(QStringLiteral("Footer"));
+    footerFrame->setFixedHeight(ui::dndl::kControlSm);
     auto *footer = new QHBoxLayout(footerFrame);
-    footer->setContentsMargins(0, ui::dndl::kSpace2, 0, 0);
+    footer->setContentsMargins(ui::dndl::kSpace4, 0, ui::dndl::kSpace4, 0);
     footer->setSpacing(ui::dndl::kSpace1);
     statusLabel_ = new QLabel(QStringLiteral("Ready."));
     statusLabel_->setObjectName(QStringLiteral("Mono"));
@@ -265,7 +266,6 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     openButton_->setEnabled(false);
     connect(openButton_, &QPushButton::clicked, this, &SessionLibrary::openSelected);
     footer->addWidget(openButton_);
-    ui::dndl::applyHardShadow(openButton_, 3);
     layout->addWidget(footerFrame);
 
     connect(tree_, &QTreeWidget::itemSelectionChanged, this, &SessionLibrary::updateSelection);
@@ -317,7 +317,7 @@ void SessionLibrary::refresh()
         item->setToolTip(2, entry.corrupt ? entry.error : entry.imagePath);
         if (entry.corrupt) {
             for (int column = 0; column < 4; ++column)
-                item->setForeground(column, ui::dndl::muted());
+                item->setForeground(column, ui::dndl::ink3());
         }
     }
 

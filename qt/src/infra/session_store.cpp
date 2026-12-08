@@ -283,6 +283,15 @@ QString entryTitle(const QString &source, const QString &fallback)
 
 QString sessionsRootPath()
 {
+    // Test-only seam: the DSH sandbox denies writes under AppData (see
+    // docs/DNDL-DECISIONS.md), so tests that exercise the real save path point
+    // the root at an inherited-ACL scratch directory. Guarded by Qt's test mode
+    // so a non-test process behaves exactly as before.
+    if (QStandardPaths::isTestModeEnabled()) {
+        const QByteArray overrideRoot = qgetenv("BUGSHOT_TEST_SESSIONS_ROOT");
+        if (!overrideRoot.isEmpty())
+            return QString::fromLocal8Bit(overrideRoot);
+    }
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
            + QStringLiteral("/sessions");
 }

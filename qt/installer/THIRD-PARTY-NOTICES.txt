@@ -65,10 +65,5 @@ bzip2 1.0.8, libb2 0.98.1
   Texts: licenses/bzip2/LICENSE, licenses/libb2/LICENSE
   Sources: https://sourceware.org/bzip2/, https://github.com/BLAKE2/libb2
 
-Dela Gothic One
-  License: SIL Open Font License 1.1.
-  Text: licenses/fonts/OFL.txt
-  Source: https://github.com/syakuzen/DelaGothic
-
 The installer is unsigned. No code-signing certificate was used, and no
 SmartScreen reputation is claimed.

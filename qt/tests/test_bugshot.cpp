@@ -17,6 +17,8 @@
 #include "ui/window_capture_runner.h"
 #endif
 
+#include "scratch_dir.h"
+
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
@@ -35,7 +37,6 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
-#include <QTemporaryDir>
 #include <QTreeWidget>
 #include <QThread>
 #include <QToolButton>
@@ -207,7 +208,7 @@ void BugshotTests::redactionIsOpaque()
 
 void BugshotTests::sessionRoundTrip()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     Document document;
@@ -237,7 +238,7 @@ void BugshotTests::sessionRoundTrip()
 
 void BugshotTests::uiaSnapshotRoundTrip()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     Document document;
@@ -320,7 +321,7 @@ void BugshotTests::uiaProbeReturnsTreeOrError()
 
 void BugshotTests::sessionRejectsTamperedHash()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     Document document;
@@ -354,7 +355,7 @@ void BugshotTests::sessionRejectsTamperedHash()
 
 void BugshotTests::sessionRejectsEscapingImage()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     Document document;
@@ -384,7 +385,7 @@ void BugshotTests::sessionRejectsEscapingImage()
 
 void BugshotTests::bundleWritesAllArtifacts()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     Document document;
@@ -487,7 +488,7 @@ void BugshotTests::asyncWindowCaptureRunsOffTheGuiThread()
 
 void BugshotTests::sessionPreservesCreatedAt()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
 
     const QDateTime createdAt =
@@ -576,23 +577,46 @@ void BugshotTests::regionOverlayCropsPhysicalPixels()
 
 void BugshotTests::dndlTokensDriveTheInterface()
 {
-    QCOMPARE(QString::fromLatin1(dndl::tokens::kVersion), QStringLiteral("2.0.1"));
-    QCOMPARE(ui::dndl::bg(), QColor(QStringLiteral("#E9E3D2")));
-    QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#12101F")));
-    QCOMPARE(ui::dndl::primary(), QColor(QStringLiteral("#4238FF")));
-    QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#E4FF4F")));
-    QCOMPARE(ui::dndl::focusRing(), QColor(QStringLiteral("#12101F")));
-    QCOMPARE(ui::dndl::kMeasureRail, 84);
-    QCOMPARE(ui::dndl::kMeasureTop, 62);
-    QCOMPARE(ui::dndl::kControlHeight, 40);
-    QVERIFY(qAbs(ui::dndl::line().alphaF() - 0.16) < 0.01);
-    QCOMPARE(ui::dndl::edge(), 1.5);
+    // DNDL 3.0 fixed layer, read from the generated header: version, one paper
+    // theme, square geometry, one-pixel borders and the only legal control heights.
+    QCOMPARE(QString::fromUtf8(dndl3::kVersion), QStringLiteral("3.0.0-rc.1"));
+    QCOMPARE(ui::dndl::theme(), ui::dndl::Theme::Paper);
+    QCOMPARE(ui::dndl::canvas(), QColor(QStringLiteral("#ecece6")));
+    QCOMPARE(ui::dndl::surface(), QColor(QStringLiteral("#f5f5ef")));
+    QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#12140f")));
+    QCOMPARE(ui::dndl::signal(), QColor(QStringLiteral("#0e7c80")));
+    QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#0a6266")));
+    QCOMPARE(ui::dndl::px("--d3-radius", -1), 0.0);
+    QCOMPARE(ui::dndl::px("--d3-border"), 1.0);
+    QCOMPARE(ui::dndl::kMeasureRail, 56);
+    QCOMPARE(ui::dndl::kMeasureTop, 56);
+    QCOMPARE(ui::dndl::kControlXs, 28);
+    QCOMPARE(ui::dndl::kControlSm, 32);
+    QCOMPARE(ui::dndl::kControlMd, 40);
+    QCOMPARE(ui::dndl::kControlLg, 48);
 
-    const QString sheet = ui::dndl::styleSheet();
-    QVERIFY(sheet.contains(ui::dndl::cssColor("--sys-primary"), Qt::CaseInsensitive));
-    QVERIFY(sheet.contains(ui::dndl::cssColor("--sys-bg"), Qt::CaseInsensitive));
-    QVERIFY(!sheet.contains(QStringLiteral("gradient")));
-    QVERIFY(!sheet.contains(QStringLiteral("blur")));
+    // The four type roles resolve from token stacks: serif display, sans UI/body,
+    // narrow numerals, mono technical labels. Product source never names a family.
+    QVERIFY(ui::dndl::token("--d3-font-display").contains(QStringLiteral("SimSun")));
+    QVERIFY(ui::dndl::token("--d3-font-sans").contains(QStringLiteral("Segoe UI")));
+    QVERIFY(ui::dndl::token("--d3-font-narrow").contains(QStringLiteral("Arial Narrow")));
+    QVERIFY(ui::dndl::token("--d3-font-mono").contains(QStringLiteral("Consolas")));
+    QVERIFY(!ui::dndl::displayFont(20).family().isEmpty());
+    QVERIFY(!ui::dndl::monoFont(10).family().isEmpty());
+
+    // Both themes build from the same table; no radius, gradient, blur or leftover
+    // placeholder is allowed to survive the substitution.
+    for (const auto theme : {ui::dndl::Theme::Paper, ui::dndl::Theme::Terminal}) {
+        ui::dndl::setTheme(theme);
+        const QString sheet = ui::dndl::styleSheet(theme);
+        QVERIFY(sheet.contains(ui::dndl::cssColor("--d3-signal"), Qt::CaseInsensitive));
+        QVERIFY(sheet.contains(ui::dndl::cssColor("--d3-canvas"), Qt::CaseInsensitive));
+        QVERIFY(!sheet.contains(QStringLiteral("gradient")));
+        QVERIFY(!sheet.contains(QStringLiteral("blur")));
+        QVERIFY(!sheet.contains(QStringLiteral("border-radius")));
+        QVERIFY(!QRegularExpression(QStringLiteral("@[A-Z_]+@")).match(sheet).hasMatch());
+    }
+    ui::dndl::setTheme(ui::dndl::Theme::Paper);
 
     MainWindow window;
     QCOMPARE(window.size(), QSize(1440, 900));
@@ -608,36 +632,48 @@ void BugshotTests::dndlTextPairsMeetContrast()
         return (lighter + 0.05) / (darker + 0.05);
     };
 
-    // Every pair below is a foreground/background combination the stylesheet actually
-    // paints. WCAG AA for normal text is 4.5:1; muted body copy sits at 4.7-5.3, so the
-    // margin is thin and a token change can silently break it.
-    const struct {
-        const char *name;
-        QColor foreground;
-        QColor background;
-    } pairs[] = {
-        {"ink on surface", ui::dndl::ink(), ui::dndl::surface()},
-        {"ink on surface-2", ui::dndl::ink(), ui::dndl::surface2()},
-        {"muted on surface", ui::dndl::muted(), ui::dndl::surface()},
-        {"muted on surface-2", ui::dndl::muted(), ui::dndl::surface2()},
-        {"primary on surface", ui::dndl::primary(), ui::dndl::surface()},
-        {"on-primary on primary", ui::dndl::onPrimary(), ui::dndl::primary()},
-        {"ink on focus", ui::dndl::ink(), ui::dndl::focus()},
-        {"ink on coral", ui::dndl::ink(), ui::dndl::coral()},
-        {"coral-deep on surface", ui::dndl::coralDeep(), ui::dndl::surface()},
-        {"coral-deep on surface-2", ui::dndl::coralDeep(), ui::dndl::surface2()},
+    // Every pair below is a foreground/background combination the stylesheet paints,
+    // in both themes. WCAG AA for normal text is 4.5:1; ink-3 body copy and the
+    // signal fill sit near 4.8, so a token change can silently break them.
+    const auto verifyTheme = [&contrast](const char *themeName) {
+        const struct {
+            const char *name;
+            QColor foreground;
+            QColor background;
+        } pairs[] = {
+            {"ink on surface", ui::dndl::ink(), ui::dndl::surface()},
+            {"ink on surface-raised", ui::dndl::ink(), ui::dndl::surfaceRaised()},
+            {"ink on surface-sunken", ui::dndl::ink(), ui::dndl::surfaceSunken()},
+            {"ink-2 on surface", ui::dndl::ink2(), ui::dndl::surface()},
+            {"ink-2 on surface-raised", ui::dndl::ink2(), ui::dndl::surfaceRaised()},
+            {"ink-3 on surface", ui::dndl::ink3(), ui::dndl::surface()},
+            {"signal-ink on surface", ui::dndl::signalInk(), ui::dndl::surface()},
+            {"signal-ink on signal-soft", ui::dndl::signalInk(), ui::dndl::color("--d3-signal-soft")},
+            {"on-signal on signal", ui::dndl::onSignal(), ui::dndl::signal()},
+            {"on-ink on ink", ui::dndl::onInk(), ui::dndl::ink()},
+            {"ink on signal-soft", ui::dndl::ink(), ui::dndl::color("--d3-signal-soft")},
+            {"danger on surface", ui::dndl::danger(), ui::dndl::surface()},
+            {"on-signal on danger", ui::dndl::onSignal(), ui::dndl::danger()},
+        };
+
+        for (const auto &pair : pairs) {
+            const qreal ratio = contrast(pair.foreground, pair.background);
+            QVERIFY2(ratio >= 4.5, qPrintable(QStringLiteral("%1: %2 is %3:1")
+                                                  .arg(QString::fromLatin1(themeName),
+                                                       QString::fromLatin1(pair.name))
+                                                  .arg(ratio, 0, 'f', 2)));
+        }
+
+        const QString sheet = ui::dndl::styleSheet(ui::dndl::theme());
+        QVERIFY2(!QRegularExpression(QStringLiteral("@[A-Z_]+@")).match(sheet).hasMatch(),
+                 "unreplaced placeholder left in the stylesheet");
     };
 
-    for (const auto &pair : pairs) {
-        const qreal ratio = contrast(pair.foreground, pair.background);
-        QVERIFY2(ratio >= 4.5, qPrintable(QStringLiteral("%1 is %2:1")
-                                              .arg(QString::fromLatin1(pair.name))
-                                              .arg(ratio, 0, 'f', 2)));
-    }
-
-    const QString sheet = ui::dndl::styleSheet();
-    QVERIFY2(!QRegularExpression(QStringLiteral("@[A-Z_]+@")).match(sheet).hasMatch(),
-             "unreplaced placeholder left in the stylesheet");
+    ui::dndl::setTheme(ui::dndl::Theme::Paper);
+    verifyTheme("paper");
+    ui::dndl::setTheme(ui::dndl::Theme::Terminal);
+    verifyTheme("terminal");
+    ui::dndl::setTheme(ui::dndl::Theme::Paper);
 }
 
 void BugshotTests::dndlFocusRingMeetsContrast()
@@ -648,28 +684,59 @@ void BugshotTests::dndlFocusRingMeetsContrast()
         return (lighter + 0.05) / (darker + 0.05);
     };
 
-    QVERIFY(ui::dndl::focusRing().isValid());
+    QVERIFY(ui::dndl::focus().isValid());
 
     // WCAG 2.2 SC 1.4.11 wants 3:1 for focus indicators. Filled buttons paint the
-    // ring against their own fill, not the page, so each variant needs its own pair.
-    const struct {
-        const char *name;
-        QColor foreground;
-        QColor background;
-    } pairs[] = {
-        {"focus ring on surface", ui::dndl::focusRing(), ui::dndl::surface()},
-        {"focus ring on surface-2", ui::dndl::focusRing(), ui::dndl::surface2()},
-        {"focus ring on bg", ui::dndl::focusRing(), ui::dndl::bg()},
-        {"accent ring on accent fill", ui::dndl::primary(), ui::dndl::focus()},
-        {"primary ring on primary fill", ui::dndl::onPrimary(), ui::dndl::primary()},
-        {"danger focus fill change", ui::dndl::ink(), ui::dndl::coral()},
+    // 2px ring against their own fill, not the page, so each variant gets a pair.
+    const auto verifyTheme = [&contrast](const char *themeName) {
+        const struct {
+            const char *name;
+            QColor foreground;
+            QColor background;
+        } pairs[] = {
+            {"focus ring on surface", ui::dndl::focus(), ui::dndl::surface()},
+            {"focus ring on surface-raised", ui::dndl::focus(), ui::dndl::surfaceRaised()},
+            {"focus ring on canvas", ui::dndl::focus(), ui::dndl::canvas()},
+            {"focus ring on surface-sunken", ui::dndl::focus(), ui::dndl::surfaceSunken()},
+            {"focus ring on signal-soft", ui::dndl::focus(), ui::dndl::color("--d3-signal-soft")},
+            {"on-signal on signal fill", ui::dndl::onSignal(), ui::dndl::signal()},
+            {"on-ink on ink fill", ui::dndl::onInk(), ui::dndl::ink()},
+            {"danger on surface", ui::dndl::danger(), ui::dndl::surface()},
+        };
+
+        for (const auto &pair : pairs) {
+            const qreal ratio = contrast(pair.foreground, pair.background);
+            QVERIFY2(ratio >= 3.0, qPrintable(QStringLiteral("%1: %2 is %3:1")
+                                                  .arg(QString::fromLatin1(themeName),
+                                                       QString::fromLatin1(pair.name))
+                                                  .arg(ratio, 0, 'f', 2)));
+        }
     };
 
-    for (const auto &pair : pairs) {
-        const qreal ratio = contrast(pair.foreground, pair.background);
-        QVERIFY2(ratio >= 3.0, qPrintable(QStringLiteral("%1 is %2:1")
-                                              .arg(QString::fromLatin1(pair.name))
-                                              .arg(ratio, 0, 'f', 2)));
+    ui::dndl::setTheme(ui::dndl::Theme::Paper);
+    verifyTheme("paper");
+    ui::dndl::setTheme(ui::dndl::Theme::Terminal);
+    verifyTheme("terminal");
+    ui::dndl::setTheme(ui::dndl::Theme::Paper);
+
+    // The stylesheet must declare the 2px focus border on every interactive variant,
+    // not only the default button, or keyboard users lose the ring on some actions.
+    const QString sheet = ui::dndl::styleSheet(ui::dndl::Theme::Paper);
+    for (const QString &selector : {QStringLiteral("QPushButton:focus"),
+                                    QStringLiteral("QPushButton#Mini:focus"),
+                                    QStringLiteral("QPushButton#AccentMini:focus"),
+                                    QStringLiteral("QPushButton#Primary:focus"),
+                                    QStringLiteral("QPushButton#PrimaryMini:focus"),
+                                    QStringLiteral("QPushButton#Danger:focus"),
+                                    QStringLiteral("QToolButton#RailTool:focus"),
+                                    QStringLiteral("QLineEdit:focus"),
+                                    QStringLiteral("QTreeWidget:focus")}) {
+        const int at = sheet.indexOf(selector);
+        QVERIFY2(at >= 0, qPrintable(selector));
+        const int end = sheet.indexOf(QLatin1Char('}'), at);
+        const QString block = sheet.mid(at, end - at);
+        QVERIFY2(block.contains(QStringLiteral("2px")) || block.contains(ui::dndl::cssColor("--d3-border-strong")),
+                 qPrintable(selector + QStringLiteral(" has no 2px focus border")));
     }
 }
 
@@ -772,7 +839,10 @@ void BugshotTests::keyboardPathsAreLabelled()
 
 void BugshotTests::mainWindowSavesDemoSession()
 {
+    ScratchDir scratch;
+    QVERIFY(scratch.isValid());
     QStandardPaths::setTestModeEnabled(true);
+    qputenv("BUGSHOT_TEST_SESSIONS_ROOT", scratch.filePath(QStringLiteral("sessions")).toLocal8Bit());
     const QString root = infra::sessionsRoot();
     QDir(root).removeRecursively();
 
@@ -804,11 +874,12 @@ void BugshotTests::mainWindowSavesDemoSession()
     QCOMPARE(loaded.annotationCount(), 5);
     QCOMPARE(source, QStringLiteral("Demo · Orbit support console"));
     QDir(root).removeRecursively();
+    qunsetenv("BUGSHOT_TEST_SESSIONS_ROOT");
 }
 
 void BugshotTests::sessionLibraryListsSessions()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
     const QString root = temporary.filePath(QStringLiteral("sessions"));
     QVERIFY(QDir().mkpath(root));
@@ -878,7 +949,7 @@ void BugshotTests::sessionLibraryListsSessions()
 
 void BugshotTests::sessionLibraryConfirmsDeletion()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
     const QString root = temporary.filePath(QStringLiteral("sessions"));
     QVERIFY(QDir().mkpath(root));
@@ -930,7 +1001,7 @@ void BugshotTests::sessionLibraryConfirmsDeletion()
 
 void BugshotTests::sessionLibraryOpensSelection()
 {
-    QTemporaryDir temporary;
+    ScratchDir temporary;
     QVERIFY(temporary.isValid());
     const QString root = temporary.filePath(QStringLiteral("sessions"));
     QVERIFY(QDir().mkpath(root));
@@ -966,7 +1037,10 @@ void BugshotTests::sessionLibraryOpensSelection()
 
 void BugshotTests::mainWindowSessionLibrary()
 {
+    ScratchDir scratch;
+    QVERIFY(scratch.isValid());
     QStandardPaths::setTestModeEnabled(true);
+    qputenv("BUGSHOT_TEST_SESSIONS_ROOT", scratch.filePath(QStringLiteral("sessions")).toLocal8Bit());
     const QString root = infra::sessionsRoot();
     QDir(root).removeRecursively();
 
@@ -1013,6 +1087,7 @@ void BugshotTests::mainWindowSessionLibrary()
     QCOMPARE(window.document().image().size(), QSize(1280, 800));
     QCOMPARE(window.document().annotationCount(), 5);
     QDir(root).removeRecursively();
+    qunsetenv("BUGSHOT_TEST_SESSIONS_ROOT");
 }
 
 void BugshotTests::trayMenuClosesAndRestoresWindow()
@@ -1254,7 +1329,9 @@ void BugshotTests::mainWindowKeyboardView()
     QCoreApplication::processEvents();
     QTest::keyClick(&window, Qt::Key_0, Qt::ControlModifier);
     QVERIFY2(canvas->isFitToWindow(), "Ctrl+0 did not fit the view");
-    QVERIFY(qAbs(canvas->zoomPercent() - 75.0) < 1.0);
+    // Shell geometry of DNDL 3.0: rail 56 + inspector 320 + 2 * control-md 40
+    // leaves (1440 - 56 - 320 - 80) / 1280 = 76.875% at the default 1440x900 window.
+    QVERIFY(qAbs(canvas->zoomPercent() - 76.875) < 1.0);
 
     QTest::keyClick(&window, Qt::Key_1, Qt::ControlModifier);
     QVERIFY2(qAbs(canvas->zoomPercent() - 100.0) < 1e-6, "Ctrl+1 did not reach 100%");

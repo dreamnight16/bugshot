@@ -35,9 +35,10 @@ QPixmap applicationPixmap(int size)
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(dndl::ink());
-    painter.drawRoundedRect(QRectF(0.75, 0.75, 22.5, 22.5), 5.0, 5.0);
+    // Square by construction: DNDL forbids corner rounding, icons included.
+    painter.drawRect(QRectF(0.75, 0.75, 22.5, 22.5));
 
-    QPen pen(dndl::onPrimary(), qMax(2.0, 36.0 / size), Qt::SolidLine,
+    QPen pen(dndl::onInk(), qMax(2.0, 36.0 / size), Qt::SolidLine,
              Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(pen);
     painter.setBrush(Qt::NoBrush);
@@ -162,12 +163,15 @@ QIcon toolIcon(const QString &name, const QColor &color)
 
 QIcon applicationIcon()
 {
-    static const QIcon icon = [] {
-        QIcon result;
+    // The mark is drawn from tokens, so the theme switch has to rebuild it; a
+    // single static icon would keep the paper colours in the terminal theme.
+    static QIcon paperIcon;
+    static QIcon terminalIcon;
+    QIcon &icon = dndl::isDark() ? terminalIcon : paperIcon;
+    if (icon.isNull()) {
         for (const int size : {16, 24, 32, 48, 64, 128, 256})
-            result.addPixmap(applicationPixmap(size));
-        return result;
-    }();
+            icon.addPixmap(applicationPixmap(size));
+    }
     return icon;
 }
 

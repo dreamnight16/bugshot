@@ -14,5 +14,15 @@ if(MSVC)
 else()
     target_compile_options(bugshot_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+bugshot_moc_sources(bugshot_tests
+    test_bugshot.cpp
+    test_mcp_stdio.cpp
+)
+if(WIN32)
+    bugshot_moc_sources(bugshot_tests
+        test_window_capture.cpp
+        test_capture_resources.cpp
+    )
+endif()
 
 add_test(NAME bugshot_tests COMMAND bugshot_tests -platform offscreen)

@@ -56,6 +56,9 @@ private:
     void toggleWindowFromTray();
     void quitFromTray();
     void applyStyle();
+    void applyTheme();
+    void refreshThemeButton();
+    void refreshIcons();
     void connectSignals();
 
     void captureFullScreen();
@@ -101,6 +104,8 @@ private:
     QLabel *statusLabel_ = nullptr;
     QLabel *zoomLabel_ = nullptr;
     QLineEdit *noteEdit_ = nullptr;
+    QPushButton *themeButton_ = nullptr;
+    QPushButton *libraryButton_ = nullptr;
     QAction *deleteAction_ = nullptr;
     QToolButton *undoButton_ = nullptr;
     QToolButton *redoButton_ = nullptr;

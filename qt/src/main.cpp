@@ -19,7 +19,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
-#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -80,8 +79,10 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("DreamNight"));
     QApplication::setApplicationVersion(QStringLiteral(BUGSHOT_VERSION));
 
-    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/DelaGothicOne.ttf"));
-    QApplication::setFont(bugshot::ui::dndl::uiFont(13));
+    // The four DNDL roles resolve their own families from the token table; there is
+    // no product font resource to register any more.
+    QApplication::setFont(bugshot::ui::dndl::sansFont(
+        bugshot::ui::dndl::fontSize("--d3-fs-base", 0)));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
@@ -112,6 +113,10 @@ int main(int argc, char *argv[])
     QCommandLineOption libraryOption(
         QStringLiteral("library"),
         QStringLiteral("Open the saved-session library after startup, for UI review."));
+    QCommandLineOption themeOption(
+        QStringLiteral("theme"),
+        QStringLiteral("Set the DNDL theme: paper (default) or terminal."),
+        QStringLiteral("name"));
     parser.addOption(demoOption);
     parser.addOption(screenshotOption);
     parser.addOption(sizeOption);
@@ -119,7 +124,22 @@ int main(int argc, char *argv[])
     parser.addOption(viewOption);
     parser.addOption(panOption);
     parser.addOption(libraryOption);
+    parser.addOption(themeOption);
     parser.process(application);
+
+    if (parser.isSet(themeOption)) {
+        const QString name = parser.value(themeOption).trimmed().toLower();
+        if (name == QStringLiteral("terminal")) {
+            bugshot::ui::dndl::setTheme(bugshot::ui::dndl::Theme::Terminal);
+        } else if (name == QStringLiteral("paper")) {
+            bugshot::ui::dndl::setTheme(bugshot::ui::dndl::Theme::Paper);
+        } else {
+            qWarning("--theme expects paper or terminal.");
+            return 2;
+        }
+        QApplication::setFont(bugshot::ui::dndl::sansFont(
+            bugshot::ui::dndl::fontSize("--d3-fs-base", 0)));
+    }
 
     QApplication::setWindowIcon(bugshot::ui::applicationIcon());
 
