@@ -41,6 +41,7 @@ QColor primaryDeep();
 QColor onPrimary();
 QColor secondary();
 QColor focus();
+QColor focusRing();
 QColor line();
 QColor lineStrong();
 QColor coral();

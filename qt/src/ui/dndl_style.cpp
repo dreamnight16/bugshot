@@ -90,6 +90,15 @@ QColor primaryDeep() { return color("--ref-blue-deep"); }
 QColor onPrimary() { return color("--sys-on-primary"); }
 QColor secondary() { return color("--sys-secondary"); }
 QColor focus() { return color("--sys-focus"); }
+
+// DNDL 2.0.1 splits the focus role out of the accent role: --sys-focus is an acid
+// fill colour, while --sys-focus-ring is ink on the light palettes. Headers built
+// before 2.0.1 lack the token, so fall back to ink instead of painting transparent.
+QColor focusRing()
+{
+    const QColor ring = color("--sys-focus-ring");
+    return ring.isValid() ? ring : ink();
+}
 QColor line() { return color("--sys-line"); }
 QColor lineStrong() { return color("--sys-line-strong"); }
 QColor coral() { return color("--ref-coral"); }
@@ -148,7 +157,10 @@ QLabel#Chip { background:@SURFACE_2@; border:@EDGE@ solid @LINE@; border-radius:
 QPushButton { border:@EDGE@ solid @LINE_STRONG@; background:transparent; color:@INK@; padding:0 12px; min-height:34px; border-radius:@SHAPE_1@px; font-family:@MONO_FAMILY@; font-size:@META_SIZE@; font-weight:600; }
 QPushButton:hover { background:@SURFACE_2@; border-color:@INK@; color:@INK@; }
 QPushButton:pressed { background:@INK@; border-color:@INK@; color:@SURFACE@; }
-QPushButton:focus { border:2px solid @FOCUS@; }
+QPushButton:focus { border:2px solid @FOCUS_RING@; }
+QPushButton#Accent:focus, QPushButton#AccentMini:focus { border:2px solid @PRIMARY@; }
+QPushButton#Primary:focus, QPushButton#PrimaryMini:focus { border:2px solid @ON_PRIMARY@; }
+QPushButton#Danger:focus { background:@INK@; border:2px solid @INK@; color:@SURFACE@; }
 QPushButton:disabled { color:@MUTED@; border-color:@LINE@; }
 QPushButton#Mini { min-height:30px; padding:0 9px; }
 QPushButton#Accent, QPushButton#AccentMini { background:@FOCUS@; border-color:@INK@; color:@INK@; font-weight:700; }
@@ -160,12 +172,13 @@ QPushButton#PrimaryMini { min-height:30px; padding:0 9px; }
 QToolButton { border:@EDGE@ solid transparent; border-radius:@SHAPE_2@px; color:@MUTED@; padding:4px; font-family:@UI_FAMILY@; font-size:@META_SIZE@; font-weight:600; }
 QToolButton:hover { background:@SURFACE@; border-color:@LINE@; color:@INK@; }
 QToolButton:checked { background:@FOCUS@; border-color:@INK@; color:@INK@; }
-QToolButton:focus { border:2px solid @FOCUS@; }
+QToolButton:focus { border:2px solid @FOCUS_RING@; }
+QToolButton:checked:focus { border:2px solid @PRIMARY@; }
 QToolButton#IconButton { background:@SURFACE@; border:@EDGE@ solid @LINE@; border-radius:@SHAPE_1@px; padding:0; }
 QToolButton#IconButton:hover { background:@SURFACE_2@; border-color:@INK@; }
-QToolButton#IconButton:focus { border:2px solid @FOCUS@; }
+QToolButton#IconButton:focus { border:2px solid @FOCUS_RING@; }
 QLineEdit { background:@SURFACE_2@; border:@EDGE@ solid @LINE_STRONG@; border-radius:@SHAPE_1@px; padding:8px 10px; color:@INK@; selection-background-color:@PRIMARY@; selection-color:@ON_PRIMARY@; }
-QLineEdit:focus { border:2px solid @FOCUS@; }
+QLineEdit:focus { border:2px solid @FOCUS_RING@; }
 QLineEdit:disabled { color:@MUTED@; border-color:@LINE@; }
 QMenu { background:@SURFACE@; border:@EDGE@ solid @INK@; color:@INK@; padding:4px; }
 QMenu::item { padding:8px 24px 8px 12px; border-radius:@SHAPE_1@px; }
@@ -209,6 +222,7 @@ QPushButton#Danger:hover { background:@SURFACE@; border-color:@INK@; }
     set("@PRIMARY_DEEP@", cssColor("--ref-blue-deep"));
     set("@ON_PRIMARY@", cssColor("--sys-on-primary"));
     set("@FOCUS@", cssColor("--sys-focus"));
+    set("@FOCUS_RING@", focusRing().name(QColor::HexRgb));
     set("@CORAL@", cssColor("--ref-coral"));
     set("@CORAL_DEEP@", cssColor("--ref-coral-deep"));
     set("@LINE@", cssColor("--sys-line"));

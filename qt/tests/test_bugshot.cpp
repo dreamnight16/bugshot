@@ -94,6 +94,7 @@ private slots:
     void regionOverlayCropsPhysicalPixels();
     void dndlTokensDriveTheInterface();
     void dndlTextPairsMeetContrast();
+    void dndlFocusRingMeetsContrast();
     void applicationIconReadsOnDarkSurfaces();
     void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
@@ -575,11 +576,12 @@ void BugshotTests::regionOverlayCropsPhysicalPixels()
 
 void BugshotTests::dndlTokensDriveTheInterface()
 {
-    QCOMPARE(QString::fromLatin1(dndl::tokens::kVersion), QStringLiteral("2.0.0"));
+    QCOMPARE(QString::fromLatin1(dndl::tokens::kVersion), QStringLiteral("2.0.1"));
     QCOMPARE(ui::dndl::bg(), QColor(QStringLiteral("#E9E3D2")));
     QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#12101F")));
     QCOMPARE(ui::dndl::primary(), QColor(QStringLiteral("#4238FF")));
     QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#E4FF4F")));
+    QCOMPARE(ui::dndl::focusRing(), QColor(QStringLiteral("#12101F")));
     QCOMPARE(ui::dndl::kMeasureRail, 84);
     QCOMPARE(ui::dndl::kMeasureTop, 62);
     QCOMPARE(ui::dndl::kControlHeight, 40);
@@ -636,6 +638,39 @@ void BugshotTests::dndlTextPairsMeetContrast()
     const QString sheet = ui::dndl::styleSheet();
     QVERIFY2(!QRegularExpression(QStringLiteral("@[A-Z_]+@")).match(sheet).hasMatch(),
              "unreplaced placeholder left in the stylesheet");
+}
+
+void BugshotTests::dndlFocusRingMeetsContrast()
+{
+    const auto contrast = [](const QColor &foreground, const QColor &background) {
+        const qreal lighter = qMax(relativeLuminance(foreground), relativeLuminance(background));
+        const qreal darker = qMin(relativeLuminance(foreground), relativeLuminance(background));
+        return (lighter + 0.05) / (darker + 0.05);
+    };
+
+    QVERIFY(ui::dndl::focusRing().isValid());
+
+    // WCAG 2.2 SC 1.4.11 wants 3:1 for focus indicators. Filled buttons paint the
+    // ring against their own fill, not the page, so each variant needs its own pair.
+    const struct {
+        const char *name;
+        QColor foreground;
+        QColor background;
+    } pairs[] = {
+        {"focus ring on surface", ui::dndl::focusRing(), ui::dndl::surface()},
+        {"focus ring on surface-2", ui::dndl::focusRing(), ui::dndl::surface2()},
+        {"focus ring on bg", ui::dndl::focusRing(), ui::dndl::bg()},
+        {"accent ring on accent fill", ui::dndl::primary(), ui::dndl::focus()},
+        {"primary ring on primary fill", ui::dndl::onPrimary(), ui::dndl::primary()},
+        {"danger focus fill change", ui::dndl::ink(), ui::dndl::coral()},
+    };
+
+    for (const auto &pair : pairs) {
+        const qreal ratio = contrast(pair.foreground, pair.background);
+        QVERIFY2(ratio >= 3.0, qPrintable(QStringLiteral("%1 is %2:1")
+                                              .arg(QString::fromLatin1(pair.name))
+                                              .arg(ratio, 0, 'f', 2)));
+    }
 }
 
 void BugshotTests::applicationIconReadsOnDarkSurfaces()
