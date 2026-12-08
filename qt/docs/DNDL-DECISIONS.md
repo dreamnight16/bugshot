@@ -122,13 +122,16 @@ capture, 4 capture resources, and 8 MCP cases.
 denies the named-pipe / process mechanism (`QProcess: CreateFile failed`,
 access denied), which a minimal Qt-only probe reproduced without product code.
 The server itself works: feeding it an `initialize` line over stdio returns a
-valid JSON-RPC response and exits 0. Result: 2 passed, 5 environment-blocked,
-1 skipped (symlink creation denied); `ctest` therefore reports 1/1 failed with
-exit 8. This is a host limitation, not a product failure.
+valid JSON-RPC response and exits 0. Under the restricted sandbox that produced
+2 passed, 5 environment-blocked and 1 skipped, so `ctest` reported 1/1 failed
+with exit 8. Re-run under the current full-access policy, all four suites pass:
+50 QtTest entries, 0 failed, 0 skipped, and `ctest` reports 1/1 passed with
+exit 0. The earlier failure was a host limitation, not a product failure.
 
 ## Frozen surfaces
 
 - The Electron tree at the repository root is out of scope and unchanged; its
-  README still describes DNDL 2.0.
-- `qt/installer` was not rebuilt; its artefacts predate this migration and the
-  size/hash text in the README refers to that build.
+  `index.html` and `src/styles` still consume the 2.0 vendor copy by design.
+- `qt/installer` was rebuilt in the `adc68b3` follow-up. The README's installer
+  sizes and hashes refer to that build, and its install, upgrade and uninstall
+  evidence is recorded there.
