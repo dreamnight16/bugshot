@@ -12,5 +12,9 @@ The image is 79,577 bytes, SHA-256
 `AD248C6DD340222A45D712E1A9B5636583FD527C69806E5EE4A89C26A4AC8915`.
 
 The same run verified the silent install, upgrade-over, and uninstall file
-outcomes recorded in `../README.md`; the sandbox limits there explain which
-parts (registry, Start Menu, running-app guard) could not be verified.
+outcomes recorded in `../README.md`. A later run on the same Windows 11 machine
+used the default `%LOCALAPPDATA%\Programs\Bugshot` location and verified the
+HKCU uninstall entry, the two Start Menu shortcuts, the running-app guard
+(install and uninstall exit 2 while `bugshot_qt.exe` runs), uninstall cleanup,
+and reinstalling to a 119-file / 85,969,363-byte tree. The remaining bounds are
+a system-wide (elevated) install, code signing, and other Windows versions.
