@@ -8,7 +8,8 @@ param(
     [string]$BuildDir = (Join-Path $PSScriptRoot "..\build"),
     [string]$DistDir = (Join-Path $PSScriptRoot "..\dist"),
     [string]$Makensis = "",
-    [string]$QtPrefix = ""
+    [string]$QtPrefix = "",
+    [string]$RuntimeFrom = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,7 +54,7 @@ if (-not $Makensis -or -not (Test-Path -LiteralPath $Makensis -PathType Leaf)) {
     throw "makensis.exe not found. Install NSIS or pass -Makensis <path>."
 }
 
-& (Join-Path $PSScriptRoot "..\scripts\package-windows.ps1") -BuildDir $build -OutDir $dist
+& (Join-Path $PSScriptRoot "..\scripts\package-windows.ps1") -BuildDir $build -OutDir $dist -RuntimeFrom $RuntimeFrom
 if (-not (Test-Path -LiteralPath (Join-Path $portable "bugshot_qt.exe") -PathType Leaf)) {
     throw "Portable package was not produced: $portable"
 }
@@ -94,9 +95,8 @@ $icuOut = Join-Path $licenseOut "icu"
 New-Item -ItemType Directory -Path $icuOut | Out-Null
 Copy-Item -LiteralPath (Join-Path $licenseRoot "qt6-base\Unicode-3.0.txt") -Destination $icuOut
 
-$fontOut = Join-Path $licenseOut "fonts"
-New-Item -ItemType Directory -Path $fontOut | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\resources\fonts\OFL.txt") -Destination $fontOut
+# No fonts are bundled: the UI asks the system for the four DNDL roles, so
+# there is no OFL notice to ship here.
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\..\LICENSE") -Destination (Join-Path $package "LICENSE.txt")
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD-PARTY-NOTICES.txt") -Destination (Join-Path $package "THIRD-PARTY-NOTICES.txt")
