@@ -1,4 +1,4 @@
-Bugshot Qt 0.1.0 - third-party notices
+Bugshot Qt 1.2.0 - third-party notices
 
 Bugshot Qt source is licensed under the MIT License. The license text is
 installed as LICENSE.txt. This file summarizes the runtime components shipped

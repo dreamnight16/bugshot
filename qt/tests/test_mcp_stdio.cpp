@@ -139,7 +139,7 @@ QJsonObject makeManifest(const QImage &image, const QString &imageFile, const QS
     QJsonObject manifest;
     manifest.insert(QStringLiteral("schemaVersion"), 1);
     manifest.insert(QStringLiteral("app"), QStringLiteral("bugshot-qt"));
-    manifest.insert(QStringLiteral("appVersion"), QStringLiteral("0.1.0"));
+    manifest.insert(QStringLiteral("appVersion"), QStringLiteral("1.2.0"));
     manifest.insert(QStringLiteral("createdAt"),
                     QStringLiteral("2026-12-07T10:00:00.000+08:00"));
     manifest.insert(QStringLiteral("source"), source);

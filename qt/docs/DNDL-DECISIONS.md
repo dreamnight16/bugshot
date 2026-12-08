@@ -130,8 +130,5 @@ exit 0. The earlier failure was a host limitation, not a product failure.
 
 ## Frozen surfaces
 
-- The Electron tree at the repository root is out of scope and unchanged; its
-  `index.html` and `src/styles` still consume the 2.0 vendor copy by design.
-- `qt/installer` was rebuilt in the `adc68b3` follow-up. The README's installer
-  sizes and hashes refer to that build, and its install, upgrade and uninstall
-  evidence is recorded there.
+- The 1.2.0 installer is built from `qt/` and is the packaged release. Installer
+  sizes, hashes, and install evidence live in `qt/README.md`.

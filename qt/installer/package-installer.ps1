@@ -21,7 +21,7 @@ function Resolve-FullPath([string]$Path) {
 $build = Resolve-FullPath $BuildDir
 $dist = Resolve-FullPath $DistDir
 $portable = Join-Path $dist "Bugshot"
-$installer = Join-Path $dist "Bugshot-0.1.0-win64-setup.exe"
+$installer = Join-Path $dist "Bugshot-1.2.0-win64-setup.exe"
 
 $exe = Join-Path $build "bugshot_qt.exe"
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -43,7 +43,6 @@ if (-not $Makensis) {
         $Makensis = $fromPath.Source
     } else {
         $candidates = @(
-            (Join-Path $env:LOCALAPPDATA "electron-builder\Cache\nsis\nsis-3.0.4.1-nsis-3.0.4.1\Bin\makensis.exe"),
             "C:\Program Files (x86)\NSIS\makensis.exe",
             "C:\Program Files\NSIS\makensis.exe"
         )

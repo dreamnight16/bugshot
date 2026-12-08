@@ -7,26 +7,38 @@ on:
     branches: [main, master]
 
 jobs:
-  quality:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: 20
-          cache: npm
+          repository: dreamnight16/dreamnight-design
+          ref: 3c4937b
+          path: dreamnight-design
 
-      - run: npm ci
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
 
-      - name: Type check
-        run: npx tsc --noEmit
-
-      - name: Lint
-        run: npx eslint src/ electron/
-
-      - name: Unit tests
-        run: npx vitest run
+      - name: Configure
+        shell: msys2 {0}
+        run: >
+          cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX"
+          -DBUGSHOT_DNDL_QT_DIR="$(cygpath -m "$GITHUB_WORKSPACE/dreamnight-design/dist/qt")"
 
       - name: Build
-        run: npm run build
+        shell: msys2 {0}
+        run: cmake --build qt/build --parallel
+
+      - name: Test
+        shell: msys2 {0}
+        run: ctest --test-dir qt/build --output-on-failure

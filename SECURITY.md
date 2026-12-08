@@ -1,29 +1,25 @@
 # Security Policy
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability in BugShot, please **do not** file a public issue.
+Email [support@dreamnight.net.cn](mailto:support@dreamnight.net.cn). Do not open a public issue for an unfixed vulnerability. Expect a reply within 48 hours.
 
-Instead, email [DreamNight] with details. You should receive a response within 48 hours.
-
-## Supported Versions
+## Supported versions
 
 | Version | Supported |
-|---------|-----------|
-| 1.x | :white_check_mark: |
+|---|---|
+| 1.2.x | Yes |
 
-## Security Architecture
+## Properties
 
-BugShot is a local-only Electron desktop application. Key security properties:
+- The GUI runs locally and opens no network listener.
+- `bugshot_mcp` is a separate read-only process. It speaks JSON-RPC 2.0 over stdin/stdout and opens no port.
+- The MCP session reader rejects absolute paths, parent-relative paths, symlinks, and junctions outside the sessions root.
+- Session loads validate the manifest and image path. Exports write only the selected bundle.
+- The installer is per-user and requests no elevation. It writes to `%LOCALAPPDATA%\Programs\Bugshot`, the Start Menu, and `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`.
+- There is no telemetry, crash reporting, or auto-update.
+- Sessions under `%APPDATA%\DreamNight\Bugshot` are not removed by uninstall.
 
-- **No network services** — MCP server binds to `127.0.0.1` only, not accessible from remote
-- **Context isolation** — Renderer processes use `contextIsolation: true` with `sandbox: true`
-- **No node integration** — Renderer has `nodeIntegration: false`
-- **CSP enforced** — Content-Security-Policy restricts script and image sources
-- **Preload API frozen** — `Object.freeze()` prevents post-load tampering
+## Scope
 
-## Reporting a security issue
-
-1. Describe the vulnerability with as much detail as possible
-2. Include steps to reproduce
-3. If possible, suggest a fix
+Reports about the unsigned installer, SmartScreen warnings, or the absence of auto-update are known limits, not vulnerabilities. Capture of protected content can fail; that is a platform restriction.

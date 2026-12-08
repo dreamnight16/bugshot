@@ -1,54 +1,52 @@
-# Contributing to BugShot
+# Contributing
 
-## Development Setup
+## Build
 
-```bash
-git clone https://github.com/dreamnight16/bugshot.git
-cd bugshot
-npm install
-npm run dev
-```
-
-**Requirements:** Node.js ≥ 20, npm ≥ 10
-
-## Project Structure
-
-See the [Architecture section in README.md](README.md#architecture).
-
-## Code Style
-
-- TypeScript strict mode
-- React functional components with hooks
-- Prefer immutability — create new objects, don't mutate
-- Functions < 50 lines, files < 800 lines
-- Use the shared canvas primitives in `src/lib/canvas.ts` for all drawing
-
-## Before Submitting
+Windows with MSYS2 UCRT64:
 
 ```bash
-npm run typecheck    # Must pass
-npm run lint          # Must pass
-npm test             # Must pass with ≥80% coverage
-npm run build        # Must succeed
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base}
+export PATH="$MSYSTEM_PREFIX/bin:$PATH"
+cmake -S qt -B qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX" \
+  -DBUGSHOT_DNDL_QT_DIR="$PWD/../dreamnight-design/dist/qt"
+cmake --build qt/build --parallel
+ctest --test-dir qt/build --output-on-failure
 ```
 
-## Commit Messages
+The DNDL 3.0 token header comes from a sibling dreamnight-design checkout. Set `-DBUGSHOT_DNDL_QT_DIR` when it lives elsewhere.
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
+## Code
+
+- C++20, Qt 6.11, RAII, value semantics, const correctness.
+- No raw `new`/`delete`; ownership stays explicit.
+- UI colours, sizes, and fonts come from `ui/dndl_style.cpp` token resolution. Do not copy token values into widgets.
+- Capture, annotation, and session data stay separate from the view transform.
+- Tests use Qt Test and run with the offscreen platform plugin.
+
+## Before submitting
+
+```bash
+cmake --build qt/build --parallel
+ctest --test-dir qt/build --output-on-failure
+git diff --check
+```
+
+Add a test for a new capture path, annotation command, session validation rule, or protocol tool. Update `qt/README.md` and `CHANGELOG.md` when behaviour or packaging changes.
+
+## Commits
+
+Use Conventional Commits:
 
 ```
 feat: add window capture mode
-fix: correct coordinate offset in region capture
-refactor: extract shared canvas primitives
-test: add useHistory undo/redo tests
-docs: update README with MCP protocol docs
+fix: correct region crop at 125% scaling
+docs: record installer verification
 ```
 
-## Pull Request Checklist
+## Pull requests
 
-- [ ] TypeScript compiles (`npm run typecheck`)
-- [ ] Lint passes (`npm run lint`)
-- [ ] Tests pass (`npm test`)
-- [ ] New features have tests
-- [ ] README updated if needed
-- [ ] No hardcoded secrets or credentials
+- Build and test locally.
+- Describe the Windows version, Qt version, and display scaling used for a UI change.
+- List unverified platforms or states.
+- Include no credentials, session data, or build output.

@@ -34,7 +34,7 @@ if ($RuntimeFrom) {
     $qtBin = Split-Path -Parent $windeployqt
 }
 $package = Join-Path $out "Bugshot"
-$zip = Join-Path $out "Bugshot-0.1.0-win64-portable.zip"
+$zip = Join-Path $out "Bugshot-1.2.0-win64-portable.zip"
 
 if (Test-Path -LiteralPath $package) {
     Remove-Item -LiteralPath $package -Recurse -Force

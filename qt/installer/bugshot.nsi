@@ -18,7 +18,7 @@ Unicode true
 
 !define APP_NAME "Bugshot Qt"
 !define APP_EXE "bugshot_qt.exe"
-!define APP_VERSION "0.1.0"
+!define APP_VERSION "1.2.0"
 !define APP_PUBLISHER "DreamNight"
 !define APP_ID "BugshotQt"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
@@ -34,7 +34,7 @@ SetCompressorDictSize 64
 CRCCheck on
 XPStyle on
 
-VIProductVersion "0.1.0.0"
+VIProductVersion "1.2.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=1033 "FileDescription" "${APP_NAME} installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"
