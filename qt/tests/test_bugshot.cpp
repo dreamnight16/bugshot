@@ -93,6 +93,7 @@ private slots:
     void desktopCaptureProducesFrame();
     void regionOverlayCropsPhysicalPixels();
     void dndlTokensDriveTheInterface();
+    void dndlTextPairsMeetContrast();
     void applicationIconReadsOnDarkSurfaces();
     void keyboardPathsAreLabelled();
     void mainWindowSavesDemoSession();
@@ -595,6 +596,46 @@ void BugshotTests::dndlTokensDriveTheInterface()
     QCOMPARE(window.size(), QSize(1440, 900));
     QCOMPARE(window.minimumSize(), QSize(980, 640));
     QVERIFY(!ui::toolIcon(QStringLiteral("pin")).isNull());
+}
+
+void BugshotTests::dndlTextPairsMeetContrast()
+{
+    const auto contrast = [](const QColor &foreground, const QColor &background) {
+        const qreal lighter = qMax(relativeLuminance(foreground), relativeLuminance(background));
+        const qreal darker = qMin(relativeLuminance(foreground), relativeLuminance(background));
+        return (lighter + 0.05) / (darker + 0.05);
+    };
+
+    // Every pair below is a foreground/background combination the stylesheet actually
+    // paints. WCAG AA for normal text is 4.5:1; muted body copy sits at 4.7-5.3, so the
+    // margin is thin and a token change can silently break it.
+    const struct {
+        const char *name;
+        QColor foreground;
+        QColor background;
+    } pairs[] = {
+        {"ink on surface", ui::dndl::ink(), ui::dndl::surface()},
+        {"ink on surface-2", ui::dndl::ink(), ui::dndl::surface2()},
+        {"muted on surface", ui::dndl::muted(), ui::dndl::surface()},
+        {"muted on surface-2", ui::dndl::muted(), ui::dndl::surface2()},
+        {"primary on surface", ui::dndl::primary(), ui::dndl::surface()},
+        {"on-primary on primary", ui::dndl::onPrimary(), ui::dndl::primary()},
+        {"ink on focus", ui::dndl::ink(), ui::dndl::focus()},
+        {"ink on coral", ui::dndl::ink(), ui::dndl::coral()},
+        {"coral-deep on surface", ui::dndl::coralDeep(), ui::dndl::surface()},
+        {"coral-deep on surface-2", ui::dndl::coralDeep(), ui::dndl::surface2()},
+    };
+
+    for (const auto &pair : pairs) {
+        const qreal ratio = contrast(pair.foreground, pair.background);
+        QVERIFY2(ratio >= 4.5, qPrintable(QStringLiteral("%1 is %2:1")
+                                              .arg(QString::fromLatin1(pair.name))
+                                              .arg(ratio, 0, 'f', 2)));
+    }
+
+    const QString sheet = ui::dndl::styleSheet();
+    QVERIFY2(!QRegularExpression(QStringLiteral("@[A-Z_]+@")).match(sheet).hasMatch(),
+             "unreplaced placeholder left in the stylesheet");
 }
 
 void BugshotTests::applicationIconReadsOnDarkSurfaces()

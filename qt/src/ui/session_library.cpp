@@ -238,8 +238,12 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     content->addWidget(detail);
     layout->addLayout(content, 1);
 
-    auto *footer = new QHBoxLayout;
-    footer->setContentsMargins(0, 0, 0, 0);
+    // The library page has no window footer of its own; give the status row the
+    // same surface as the main window footer so muted text keeps its contrast.
+    auto *footerFrame = new QFrame;
+    footerFrame->setObjectName(QStringLiteral("Footer"));
+    auto *footer = new QHBoxLayout(footerFrame);
+    footer->setContentsMargins(0, ui::dndl::kSpace2, 0, 0);
     footer->setSpacing(ui::dndl::kSpace1);
     statusLabel_ = new QLabel(QStringLiteral("Ready."));
     statusLabel_->setObjectName(QStringLiteral("Mono"));
@@ -262,7 +266,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     connect(openButton_, &QPushButton::clicked, this, &SessionLibrary::openSelected);
     footer->addWidget(openButton_);
     ui::dndl::applyHardShadow(openButton_, 3);
-    layout->addLayout(footer);
+    layout->addWidget(footerFrame);
 
     connect(tree_, &QTreeWidget::itemSelectionChanged, this, &SessionLibrary::updateSelection);
     connect(tree_, &QTreeWidget::itemActivated, this, &SessionLibrary::openSelected);

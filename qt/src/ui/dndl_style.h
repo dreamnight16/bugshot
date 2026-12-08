@@ -44,6 +44,7 @@ QColor focus();
 QColor line();
 QColor lineStrong();
 QColor coral();
+QColor coralDeep();
 
 QFont displayFont(int pixelSize);
 QFont uiFont(int pixelSize, bool bold = false);

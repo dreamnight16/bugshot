@@ -93,6 +93,7 @@ QColor focus() { return color("--sys-focus"); }
 QColor line() { return color("--sys-line"); }
 QColor lineStrong() { return color("--sys-line-strong"); }
 QColor coral() { return color("--ref-coral"); }
+QColor coralDeep() { return color("--ref-coral-deep"); }
 
 QFont displayFont(int pixelSize)
 {
@@ -191,7 +192,7 @@ QTreeWidget::item:selected { background:@FOCUS@; color:@INK@; }
 QHeaderView::section { background:@SURFACE_2@; color:@MUTED@; border:none; border-bottom:@EDGE@ solid @LINE_STRONG@; padding:8px 6px; font-family:@MONO_FAMILY@; font-size:@META_SIZE@; font-weight:600; }
 QLabel#Preview { background:@SURFACE_2@; border:@EDGE@ solid @LINE@; color:@MUTED@; }
 QFrame#ConfirmPanel { background:@SURFACE_2@; border:@EDGE@ solid @CORAL@; }
-QLabel#DangerText { color:@CORAL@; }
+QLabel#DangerText { color:@CORAL_DEEP@; }
 QPushButton#Danger { background:@CORAL@; border-color:@INK@; color:@INK@; font-weight:700; }
 QPushButton#Danger:hover { background:@SURFACE@; border-color:@INK@; }
 )QSS");
@@ -209,6 +210,7 @@ QPushButton#Danger:hover { background:@SURFACE@; border-color:@INK@; }
     set("@ON_PRIMARY@", cssColor("--sys-on-primary"));
     set("@FOCUS@", cssColor("--sys-focus"));
     set("@CORAL@", cssColor("--ref-coral"));
+    set("@CORAL_DEEP@", cssColor("--ref-coral-deep"));
     set("@LINE@", cssColor("--sys-line"));
     set("@LINE_STRONG@", cssColor("--sys-line-strong"));
     set("@EDGE@", border);
