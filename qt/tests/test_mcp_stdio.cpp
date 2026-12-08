@@ -278,7 +278,6 @@ void McpStdioTests::initializeAndListTools()
 void McpStdioTests::versionUsesGuiApplicationName()
 {
     // QStandardPaths::AppDataLocation is derived from the application name.
-    // --version exposes that name, so this catches a drift that would make the
     // server read a different sessions directory than the GUI.
     QProcess process;
     process.setProgram(mcpExecutable());
