@@ -27,7 +27,7 @@ Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125).
 
 ## Install
 
-Download `Bugshot-1.2.0-win64-setup.exe` from Releases. The installer is per-user, writes to `%LOCALAPPDATA%\Programs\Bugshot`, and needs no elevation. It is unsigned, so Windows SmartScreen may warn.
+Download `Bugshot-1.2.1-win64-setup.exe` from Releases. The installer is per-user, writes to `%LOCALAPPDATA%\Programs\Bugshot`, and needs no elevation. It is unsigned, so Windows SmartScreen may warn.
 
 Silent install: `setup.exe /S`. Silent uninstall: `uninstall.exe /S`.
 

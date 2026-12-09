@@ -27,7 +27,7 @@ Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x
 
 ## インストール
 
-Releases から `Bugshot-1.2.0-win64-setup.exe` を取得。現在のユーザー向けに `%LOCALAPPDATA%\Programs\Bugshot` へインストールし、管理者権限は不要。署名なしのため SmartScreen の警告が出る場合がある。
+Releases から `Bugshot-1.2.1-win64-setup.exe` を取得。現在のユーザー向けに `%LOCALAPPDATA%\Programs\Bugshot` へインストールし、管理者権限は不要。署名なしのため SmartScreen の警告が出る場合がある。
 
 サイレントインストール: `setup.exe /S`。サイレントアンインストール: `uninstall.exe /S`。
 

@@ -27,7 +27,7 @@ Release 建置，邏輯尺寸 1440x900，顯示縮放 125%，PNG 為 1800x1125�
 
 ## 安裝
 
-從 Releases 下載 `Bugshot-1.2.0-win64-setup.exe`。安裝器為目前使用者安裝，寫入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提高權限。安裝器未簽章，SmartScreen 可能提示。
+從 Releases 下載 `Bugshot-1.2.1-win64-setup.exe`。安裝器為目前使用者安裝，寫入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提高權限。安裝器未簽章，SmartScreen 可能提示。
 
 靜默安裝：`setup.exe /S`。靜默解除安裝：`uninstall.exe /S`。
 

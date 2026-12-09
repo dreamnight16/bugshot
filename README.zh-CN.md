@@ -27,7 +27,7 @@ Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125�
 
 ## 安装
 
-从 Releases 下载 `Bugshot-1.2.0-win64-setup.exe`。安装器为当前用户安装，写入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提权。安装器未签名，SmartScreen 可能提示。
+从 Releases 下载 `Bugshot-1.2.1-win64-setup.exe`。安装器为当前用户安装，写入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提权。安装器未签名，SmartScreen 可能提示。
 
 静默安装：`setup.exe /S`。静默卸载：`uninstall.exe /S`。
 
