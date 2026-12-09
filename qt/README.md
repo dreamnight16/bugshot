@@ -94,20 +94,20 @@ qt/build/bugshot_mcp.exe --sessions-dir <directory>
 
 `qt/scripts/package-windows.ps1` installs the Release build into `qt/dist/Bugshot`, runs `windeployqt`, walks PE imports with `objdump -p`, and copies the non-Qt runtime (MinGW, ICU, glib, harfbuzz) next to the executable. The result is `qt/dist/Bugshot-1.2.0-win64-portable.zip`. Pass `-RuntimeFrom <dir>` when `windeployqt` cannot start.
 
-`qt/installer/package-installer.ps1` stages the portable files with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, and Qt runtime licenses, then compiles `qt/dist/Bugshot-1.2.0-win64-setup.exe` with NSIS. `makensis` must be on `PATH` or passed with `-Makensis`.
+`qt/installer/package-installer.ps1` stages the portable files with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, and Qt runtime licenses, then compiles `qt/dist/Bugshot-1.2.1-win64-setup.exe` with NSIS. `makensis` must be on `PATH` or passed with `-Makensis`.
 
-The installer is per-user: no elevation, `%LOCALAPPDATA%\Programs\Bugshot`, a Bugshot Start Menu folder, and an uninstall entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`. The `.onInit` guard refuses install and uninstall while `bugshot_qt.exe` runs (silent exit 2). `uninstall.exe /S _?=$INSTDIR` propagates exit 2 and leaves `uninstall.exe` behind. Session data under `%APPDATA%\DreamNight\Bugshot` survives uninstall.
+The installer is per-user: no elevation, `%LOCALAPPDATA%\Programs\Bugshot`, a Bugshot Start Menu folder, and an uninstall entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`. The `.onInit` guard refuses install and uninstall while `bugshot_qt.exe` runs (silent exit 2). `uninstall.exe /S _?=$INSTDIR` propagates exit 2 and leaves `uninstall.exe` behind. On upgrade, a directory that already contains `bugshot_qt.exe` is replaced, so files removed from the package do not survive. A fresh install leaves unrelated files in a non-empty target directory alone. Session data under `%APPDATA%\DreamNight\Bugshot` survives install, upgrade, and uninstall.
 
-Release artifacts for 1.2.0:
+Release artifacts:
 
 | Artifact | Bytes | SHA-256 |
 |---|---|---|
-| `Bugshot-1.2.0-win64-setup.exe` | 23,512,913 | `883ADE45DBE80A6215D2C7492A2C3155446042E63246E201F58FA7E5BC343111` |
+| `Bugshot-1.2.1-win64-setup.exe` | 23,619,055 | `2765A68226B04344BA6C93B8EAF3A97E1DE6C071EAE555FCA6ADF24EBC1D6E2C` |
 | `Bugshot-1.2.0-win64-portable.zip` | 34,456,792 | `2D0D84C62A6DC16794EDD884A85DD7FAEF371E65B30A9EFA15E7D39FCDCF5323` |
 
-Installer payload: 118 files, 85,912,346 bytes. The built `bugshot_qt.exe` is 85,353,316 bytes in the portable folder and has SHA-256 `C22F7DAAD8D47583AB6BD4565303CFA2A2E8A36997A6209C07457D4A197A3DCC`.
+The portable application binary is unchanged from 1.2.0. Installer payload: 118 files, 85,912,346 bytes. The built `bugshot_qt.exe` is 85,353,316 bytes in the portable folder and has SHA-256 `C22F7DAAD8D47583AB6BD4565303CFA2A2E8A36997A6209C07457D4A197A3DCC`.
 
-On one Windows 11 machine at 125% scaling: a clean silent install to a custom `/D` directory exited 0 and produced 119 files (85,969,362 bytes); a default-location install exited 0, wrote the HKCU `BugshotQt` entry with `DisplayVersion 1.2.0`, and created the Start Menu folder; a running `bugshot_qt.exe` made silent install exit 2 without stopping the app; silent uninstall removed the install directory, Start Menu folder, and registry key; reinstall produced 119 files (85,969,362 bytes). System-wide install, code signing, other Windows versions, and stale-file cleanup on upgrade remain unverified.
+On one Windows 11 machine at 125% scaling: a clean silent install to a custom `/D` directory exited 0 and produced 119 files (86,072,501 bytes); a default-location install exited 0, wrote the HKCU `BugshotQt` entry with `DisplayVersion 1.2.1`, and created the Start Menu folder; upgrading 1.2.0 with an extra file in the install directory exited 0, produced 119 files, and removed the extra file; a fresh install into a non-empty directory without `bugshot_qt.exe` kept the unrelated file; a running `bugshot_qt.exe` made silent install exit 2 without stopping the app; silent uninstall removed the install directory, Start Menu folder, and registry key. System-wide install, code signing, and other Windows versions remain unverified.
 
 ## Tests
 
@@ -129,7 +129,8 @@ The current run reports 50 QtTest entries, 0 failed, 0 skipped, and `ctest` 100%
 - The WINDOW menu lists visible, titled top-level windows only.
 - UI Automation reads only the current foreground window once.
 - The interface is English-only; auto-update is not implemented.
-- The installer is unsigned and per-user. System-wide install, code signing, other Windows versions, and stale-file cleanup on upgrade are unverified.
+- The installer is unsigned and per-user. System-wide install, code signing, and other Windows versions are unverified.
+- Upgrading replaces the install directory, so files placed there are deleted. Keep user files outside it.
 - Theme selection is not persisted across runs.
 - Wheel, middle-drag, Space+left-drag, and touchpad gestures were not exercised as real input; tests and `--view`/`--pan` cover the transform.
 - Tray screenshots are not committed. Real mouse clicks on tray menu items were not automated; UI Automation invocation was exercised.

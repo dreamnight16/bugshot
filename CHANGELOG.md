@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1] - 2026-12-09 (installer)
+
+### Fixed
+
+- Upgrading replaces the previous installation tree, so files removed from the package no longer survive. A fresh install leaves unrelated files in a non-empty target directory untouched.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

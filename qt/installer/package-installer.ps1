@@ -21,7 +21,7 @@ function Resolve-FullPath([string]$Path) {
 $build = Resolve-FullPath $BuildDir
 $dist = Resolve-FullPath $DistDir
 $portable = Join-Path $dist "Bugshot"
-$installer = Join-Path $dist "Bugshot-1.2.0-win64-setup.exe"
+$installer = Join-Path $dist "Bugshot-1.2.1-win64-setup.exe"
 
 $exe = Join-Path $build "bugshot_qt.exe"
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
