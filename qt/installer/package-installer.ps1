@@ -94,8 +94,12 @@ $icuOut = Join-Path $licenseOut "icu"
 New-Item -ItemType Directory -Path $icuOut | Out-Null
 Copy-Item -LiteralPath (Join-Path $licenseRoot "qt6-base\Unicode-3.0.txt") -Destination $icuOut
 
-# No fonts are bundled: the UI asks the system for the four DNDL roles, so
-# there is no OFL notice to ship here.
+# The DNDL 4.0 build bundles Saira and IBM Plex Mono inside the executable;
+# their OFL texts ship under licenses\fonts.
+$fontLicenseOut = Join-Path $licenseOut "fonts"
+New-Item -ItemType Directory -Path $fontLicenseOut | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\assets\fonts\Saira-OFL.txt") -Destination $fontLicenseOut
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\assets\fonts\IBMPlexMono-OFL.txt") -Destination $fontLicenseOut
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\..\LICENSE") -Destination (Join-Path $package "LICENSE.txt")
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD-PARTY-NOTICES.txt") -Destination (Join-Path $package "THIRD-PARTY-NOTICES.txt")

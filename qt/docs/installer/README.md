@@ -5,7 +5,8 @@
 `883ADE45DBE80A6215D2C7492A2C3155446042E63246E201F58FA7E5BC343111`). The
 window was launched at 1440x900 logical on a 125% display, so the client area
 is 1800x1125. The 1.2.1 installer ships the same `bugshot_qt.exe`, so the
-screenshot remains current.
+screenshot matches the published 1.2.1 installer. It does not show the
+DNDL 4.0 build in the current tree.
 
 The image is 67,401 bytes, SHA-256
 `2C817F41FBE1D9973CE798702B9E638361BF0A98DA1480AB0FAA4B8662653847`.

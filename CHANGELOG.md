@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- README shortcut tables now match the application: display and region capture use `Ctrl+Shift+1` and `Ctrl+Shift+2`, window capture and UI Automation start from the top bar, tool keys include `V` and `X`, and redo uses `Ctrl+Y`.
+- CI and release workflows check out the DNDL 4.0 fixed-layer commit (`44ae52b`) required by the Qt token header.
+- Installer packaging ships the Saira and IBM Plex Mono OFL texts and lists them in `THIRD-PARTY-NOTICES.txt`.
+
 ### Changed
 
 - Qt interface migrated to the DNDL 4.0 fixed layer: 215-token header consumption, dark command header, 200px tool rail, 24/30/36/44/48 controls, square grid canvas without image shadow, refreshed marks, empty states, menus, and status copy.

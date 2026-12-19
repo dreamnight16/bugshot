@@ -27,7 +27,9 @@ Release 建置，邏輯尺寸 1440x900，顯示縮放 125%，PNG 為 1800x1125�
 
 ## 安裝
 
-從 Releases 下載 `Bugshot-1.2.1-win64-setup.exe`。安裝器為目前使用者安裝，寫入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提高權限。安裝器未簽章，SmartScreen 可能提示。
+從 [Releases](https://github.com/dreamnight16/bugshot/releases) 下載 [`Bugshot-1.2.1-win64-setup.exe`](https://github.com/dreamnight16/bugshot/releases/download/qt-v1.2.1/Bugshot-1.2.1-win64-setup.exe)。安裝器為目前使用者安裝，寫入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提高權限。安裝器未簽章，SmartScreen 可能提示。
+
+已發布的 1.2.1 安裝器早於 DNDL 4.0 遷移，仍使用舊版介面；DNDL 4.0 介面目前需從原始碼建置。
 
 靜默安裝：`setup.exe /S`。靜默解除安裝：`uninstall.exe /S`。
 
@@ -49,13 +51,18 @@ ctest --test-dir qt/build --output-on-failure
 
 | 快速鍵 | 操作 |
 |---|---|
-| Ctrl+Shift+P | 截取游標所在螢幕 |
-| Ctrl+Shift+R | 截取區域 |
-| Ctrl+Shift+W | 截取視窗 |
-| P / A / R / F | 圖釘 / 箭頭 / 矩形 / 自由繪製 |
-| Ctrl+Z、Ctrl+Shift+Z | 復原、重做 |
+| Ctrl+Shift+1 | 截取游標所在螢幕 |
+| Ctrl+Shift+2 | 截取區域 |
+| V / A / R / F / P / X | 選取 / 箭頭 / 矩形 / 自由繪製 / 圖釘 / 遮擋 |
+| Ctrl+Z、Ctrl+Y | 復原、重做 |
 | Ctrl+0、Ctrl+1、Ctrl+=、Ctrl+- | 適應、100%、放大、縮小 |
 | Ctrl+L | 工作階段庫 |
+| Ctrl+S、Ctrl+O | 儲存工作階段、開啟最近的工作階段 |
+| Ctrl+Shift+E | 匯出組合包 |
+| Delete | 刪除選取的標記 |
+| Esc | 離開工作階段庫、關閉彈出視窗、取消區域截取 |
+
+截取視窗與 UI Automation 探測由頂列的 `WINDOW`、`UIA` 按鈕啟動，沒有鍵盤快速鍵。
 
 `--demo` 載入合成截圖。`--size 1440x900` 設定視窗尺寸。`--screenshot <path>` 寫出 PNG 後結束。`--library` 啟動後開啟工作階段庫。`--theme terminal` 以終端主題啟動。
 

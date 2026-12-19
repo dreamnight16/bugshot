@@ -27,7 +27,9 @@ Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x
 
 ## インストール
 
-Releases から `Bugshot-1.2.1-win64-setup.exe` を取得。現在のユーザー向けに `%LOCALAPPDATA%\Programs\Bugshot` へインストールし、管理者権限は不要。署名なしのため SmartScreen の警告が出る場合がある。
+[Releases](https://github.com/dreamnight16/bugshot/releases) から [`Bugshot-1.2.1-win64-setup.exe`](https://github.com/dreamnight16/bugshot/releases/download/qt-v1.2.1/Bugshot-1.2.1-win64-setup.exe) を取得。現在のユーザー向けに `%LOCALAPPDATA%\Programs\Bugshot` へインストールし、管理者権限は不要。署名なしのため SmartScreen の警告が出る場合がある。
+
+公開中の 1.2.1 インストーラーは DNDL 4.0 移行前のもので、以前のインターフェースのままです。DNDL 4.0 のインターフェースはソースからビルドしてください。
 
 サイレントインストール: `setup.exe /S`。サイレントアンインストール: `uninstall.exe /S`。
 
@@ -49,13 +51,18 @@ ctest --test-dir qt/build --output-on-failure
 
 | ショートカット | 操作 |
 |---|---|
-| Ctrl+Shift+P | カーソル位置のディスプレイをキャプチャ |
-| Ctrl+Shift+R | 範囲をキャプチャ |
-| Ctrl+Shift+W | ウィンドウをキャプチャ |
-| P / A / R / F | ピン / 矢印 / 矩形 / フリーハンド |
-| Ctrl+Z、Ctrl+Shift+Z | 元に戻す、やり直し |
+| Ctrl+Shift+1 | カーソル位置のディスプレイをキャプチャ |
+| Ctrl+Shift+2 | 範囲をキャプチャ |
+| V / A / R / F / P / X | 選択 / 矢印 / 矩形 / フリーハンド / ピン / マスク |
+| Ctrl+Z、Ctrl+Y | 元に戻す、やり直し |
 | Ctrl+0、Ctrl+1、Ctrl+=、Ctrl+- | フィット、100%、拡大、縮小 |
 | Ctrl+L | セッションライブラリ |
+| Ctrl+S、Ctrl+O | セッションを保存、最新のセッションを開く |
+| Ctrl+Shift+E | バンドルを書き出す |
+| Delete | 選択したマークを削除 |
+| Esc | セッションライブラリを閉じる、ポップアップを閉じる、範囲キャプチャをキャンセル |
+
+ウィンドウキャプチャと UI Automation のプローブはトップバーの `WINDOW`、`UIA` ボタンから開始します。キーボードショートカットはありません。
 
 `--demo` は合成キャプチャを読み込む。`--size 1440x900` はウィンドウサイズを設定する。`--screenshot <path>` は PNG を書き出して終了する。`--library` は起動後にセッションライブラリを開く。`--theme terminal` は terminal テーマで起動する。
 

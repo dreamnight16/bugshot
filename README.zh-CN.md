@@ -27,7 +27,9 @@ Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125�
 
 ## 安装
 
-从 Releases 下载 `Bugshot-1.2.1-win64-setup.exe`。安装器为当前用户安装，写入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提权。安装器未签名，SmartScreen 可能提示。
+从 [Releases](https://github.com/dreamnight16/bugshot/releases) 下载 [`Bugshot-1.2.1-win64-setup.exe`](https://github.com/dreamnight16/bugshot/releases/download/qt-v1.2.1/Bugshot-1.2.1-win64-setup.exe)。安装器为当前用户安装，写入 `%LOCALAPPDATA%\Programs\Bugshot`，不需要提权。安装器未签名，SmartScreen 可能提示。
+
+已发布的 1.2.1 安装器早于 DNDL 4.0 迁移，仍使用旧版界面；DNDL 4.0 界面目前需从源码构建。
 
 静默安装：`setup.exe /S`。静默卸载：`uninstall.exe /S`。
 
@@ -49,13 +51,18 @@ ctest --test-dir qt/build --output-on-failure
 
 | 快捷键 | 操作 |
 |---|---|
-| Ctrl+Shift+P | 截取鼠标所在显示器 |
-| Ctrl+Shift+R | 截取区域 |
-| Ctrl+Shift+W | 截取窗口 |
-| P / A / R / F | 图钉 / 箭头 / 矩形 / 自由绘制 |
-| Ctrl+Z、Ctrl+Shift+Z | 撤销、重做 |
+| Ctrl+Shift+1 | 截取鼠标所在显示器 |
+| Ctrl+Shift+2 | 截取区域 |
+| V / A / R / F / P / X | 选择 / 箭头 / 矩形 / 自由绘制 / 图钉 / 遮挡 |
+| Ctrl+Z、Ctrl+Y | 撤销、重做 |
 | Ctrl+0、Ctrl+1、Ctrl+=、Ctrl+- | 适应、100%、放大、缩小 |
 | Ctrl+L | 会话库 |
+| Ctrl+S、Ctrl+O | 保存会话、打开最近的会话 |
+| Ctrl+Shift+E | 导出包 |
+| Delete | 删除选中的标记 |
+| Esc | 退出会话库、关闭弹窗、取消区域截取 |
+
+截取窗口与 UI Automation 探测由顶栏的 `WINDOW`、`UIA` 按钮启动，没有键盘快捷键。
 
 `--demo` 载入合成截图。`--size 1440x900` 设置窗口尺寸。`--screenshot <path>` 写出 PNG 后退出。`--library` 启动后打开会话库。`--theme terminal` 以终端主题启动。
 

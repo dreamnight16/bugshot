@@ -65,5 +65,15 @@ bzip2 1.0.8, libb2 0.98.1
   Texts: licenses/bzip2/LICENSE, licenses/libb2/LICENSE
   Sources: https://sourceware.org/bzip2/, https://github.com/BLAKE2/libb2
 
+Saira (Saira-Regular, Saira-SemiBold, Saira-Bold, Saira-ExtraBold)
+  Static instances of the DNDL 4.0 fixed-layer saira-var.ttf, compiled into
+  the executable. License: SIL Open Font License 1.1.
+  Text: licenses/fonts/Saira-OFL.txt
+
+IBM Plex Mono (IBMPlexMono-Regular.ttf)
+  Converted from the DNDL 4.0 fixed-layer plex-mono.woff2 with its glyph set
+  unchanged, compiled into the executable. License: SIL Open Font License 1.1.
+  Text: licenses/fonts/IBMPlexMono-OFL.txt
+
 The installer is unsigned. No code-signing certificate was used, and no
 SmartScreen reputation is claimed.

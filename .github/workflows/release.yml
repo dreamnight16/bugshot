@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: dreamnight16/dreamnight-design
-          ref: 3c4937b
+          ref: 44ae52b45343494d5b753aaa8998d95a7e852852
           path: dreamnight-design
 
       - uses: msys2/setup-msys2@v2

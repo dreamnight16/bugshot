@@ -27,7 +27,9 @@ Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125). Termina
 
 ## Install
 
-Download `Bugshot-1.2.1-win64-setup.exe` from Releases. The installer is per-user, writes to `%LOCALAPPDATA%\Programs\Bugshot`, and needs no elevation. It is unsigned, so Windows SmartScreen may warn.
+Download [`Bugshot-1.2.1-win64-setup.exe`](https://github.com/dreamnight16/bugshot/releases/download/qt-v1.2.1/Bugshot-1.2.1-win64-setup.exe) from [Releases](https://github.com/dreamnight16/bugshot/releases). The installer is per-user, writes to `%LOCALAPPDATA%\Programs\Bugshot`, and needs no elevation. It is unsigned, so Windows SmartScreen may warn.
+
+The published 1.2.1 installer predates the DNDL 4.0 migration and still uses the earlier interface. Build from source for the DNDL 4.0 interface.
 
 Silent install: `setup.exe /S`. Silent uninstall: `uninstall.exe /S`.
 
@@ -49,13 +51,18 @@ Portable package: `qt/scripts/package-windows.ps1`. Installer: `qt/installer/pac
 
 | Shortcut | Action |
 |---|---|
-| Ctrl+Shift+P | Capture display under the cursor |
-| Ctrl+Shift+R | Capture region |
-| Ctrl+Shift+W | Capture window |
-| P / A / R / F | Pin / arrow / rectangle / freehand |
-| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| Ctrl+Shift+1 | Capture display under the cursor |
+| Ctrl+Shift+2 | Capture region |
+| V / A / R / F / P / X | Select / arrow / rectangle / freehand / pin / redaction |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+0, Ctrl+1, Ctrl+=, Ctrl+- | Fit, 100%, zoom in, zoom out |
 | Ctrl+L | Session library |
+| Ctrl+S, Ctrl+O | Save session, open latest session |
+| Ctrl+Shift+E | Export bundle |
+| Delete | Remove the selected mark |
+| Esc | Leave the session library, close popups, cancel region capture |
+
+Window capture and the UI Automation probe are started from the `WINDOW` and `UIA` buttons; they have no keyboard shortcuts.
 
 `--demo` loads a synthetic capture. `--size 1440x900` sets the window size. `--screenshot <path>` writes a PNG and exits. `--library` opens the session library. `--theme terminal` starts in the terminal theme.
 

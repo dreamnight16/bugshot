@@ -94,11 +94,11 @@ qt/build/bugshot_mcp.exe --sessions-dir <directory>
 
 `qt/scripts/package-windows.ps1` installs the Release build into `qt/dist/Bugshot`, runs `windeployqt`, walks PE imports with `objdump -p`, and copies the non-Qt runtime (MinGW, ICU, glib, harfbuzz) next to the executable. The result is `qt/dist/Bugshot-1.2.0-win64-portable.zip`. Pass `-RuntimeFrom <dir>` when `windeployqt` cannot start.
 
-`qt/installer/package-installer.ps1` stages the portable files with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, and Qt runtime licenses, then compiles `qt/dist/Bugshot-1.2.1-win64-setup.exe` with NSIS. `makensis` must be on `PATH` or passed with `-Makensis`.
+`qt/installer/package-installer.ps1` stages the portable files with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, Qt runtime licenses, and the bundled font OFL texts, then compiles `qt/dist/Bugshot-1.2.1-win64-setup.exe` with NSIS. `makensis` must be on `PATH` or passed with `-Makensis`.
 
 The installer is per-user: no elevation, `%LOCALAPPDATA%\Programs\Bugshot`, a Bugshot Start Menu folder, and an uninstall entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`. The `.onInit` guard refuses install and uninstall while `bugshot_qt.exe` runs (silent exit 2). `uninstall.exe /S _?=$INSTDIR` propagates exit 2 and leaves `uninstall.exe` behind. On upgrade, a directory that already contains `bugshot_qt.exe` is replaced, so files removed from the package do not survive. A fresh install leaves unrelated files in a non-empty target directory alone. Session data under `%APPDATA%\DreamNight\Bugshot` survives install, upgrade, and uninstall.
 
-Release artifacts below were built and verified before the DNDL 4.0 migration; the installer still ships the DNDL 3.0 interface. Rebuild and repackage before a 4.0 release.
+Release artifacts below were built and verified before the DNDL 4.0 migration; the published 1.2.1 installer still ships the DNDL 3.0 interface. The DNDL 4.0 tree builds and passes the tests listed above, but no DNDL 4.0 installer or portable package has been built or published.
 
 | Artifact | Bytes | SHA-256 |
 |---|---|---|
@@ -118,7 +118,7 @@ On one Windows 11 machine at 125% scaling: a clean silent install to a custom `/
 - `CaptureResourceTests`: 6 warmup captures, then 80 measured iterations for the virtual desktop and region, and 80 for a native window; checks image size and `GetGuiResources` growth above 8 objects.
 - `McpStdioTests`: real subprocess exchanges, unknown tools, corrupt and tampered sessions, path escapes, and junctions.
 
-The current run reports 50 QtTest entries, 0 failed, 0 skipped, and `ctest` 100% passed. The capture handle check covers GDI and USER counts on one desktop session, not GPU resources.
+Verified on 2026-12-20 from commit `0b705b9` (Windows, 2560x1600 at 125% scaling) with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, and Ninja 1.12.1: the Release configure and build succeeded, `ctest` passed 1/1 (100%), and the Qt Test executables reported 50 entries, 0 failed, 0 skipped. The capture handle check covers GDI and USER counts on one desktop session, not GPU resources.
 
 ## Known limits
 
