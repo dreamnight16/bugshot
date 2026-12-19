@@ -82,7 +82,7 @@ int main(int argc, char *argv[])
     // The four DNDL roles resolve their own families from the token table; there is
     // no product font resource to register any more.
     QApplication::setFont(bugshot::ui::dndl::sansFont(
-        bugshot::ui::dndl::fontSize("--d3-fs-base", 0)));
+        bugshot::ui::dndl::fontSize("--dndl-fs-15", 0)));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
@@ -138,7 +138,7 @@ int main(int argc, char *argv[])
             return 2;
         }
         QApplication::setFont(bugshot::ui::dndl::sansFont(
-            bugshot::ui::dndl::fontSize("--d3-fs-base", 0)));
+            bugshot::ui::dndl::fontSize("--dndl-fs-15", 0)));
     }
 
     QApplication::setWindowIcon(bugshot::ui::applicationIcon());

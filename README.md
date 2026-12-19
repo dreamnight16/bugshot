@@ -4,9 +4,9 @@
 
 Windows desktop tool for capturing UI issues. Capture a display, region, or window; add marks and notes; export PNG, Markdown, and JSON.
 
-![BugShot main window](qt/docs/qt-dndl-1440.png)
+![BugShot main window](qt/docs/screenshots/dndl4/editor-paper-1440.png)
 
-Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125).
+Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125). Terminal theme: [1440x900](qt/docs/screenshots/dndl4/editor-terminal-1440.png). Compact layout: [1024x720](qt/docs/screenshots/dndl4/editor-paper-compact.png). Session library: [1440x900](qt/docs/screenshots/dndl4/library-paper-1440.png).
 
 ## Features
 
@@ -15,7 +15,7 @@ Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125).
 - UI Automation snapshot of the foreground window, stored with the session and Markdown report.
 - Session save and open, plus a library that lists capture time, image size, and mark count.
 - Export annotated PNG, Markdown report, and JSON session.
-- Paper and terminal themes from DNDL 3.0; zero radius, four font roles, 28/32/40/48 control heights.
+- DNDL 4.0 paper and terminal themes: dark command header, 200px tool rail, zero radius, three font roles (Noto Sans SC, Saira, IBM Plex Mono), 24/30/36/44/48 control heights.
 - System tray, close-to-tray, and single-instance handoff.
 - Read-only MCP server over stdio.
 
@@ -23,7 +23,7 @@ Release build at 1440x900 logical, 125% display scaling (PNG 1800x1125).
 
 - Windows 10 or 11, x64.
 - Source build: MSYS2 UCRT64 with GCC, CMake, Ninja, and Qt 6.11.
-- The DNDL 3.0 Qt token header from [dreamnight-design](https://github.com/dreamnight16/dreamnight-design) at configure time.
+- The DNDL 4.0 Qt token header (215 tokens) from [dreamnight-design](https://github.com/dreamnight16/dreamnight-design) at configure time.
 
 ## Install
 

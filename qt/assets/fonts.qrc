@@ -1,0 +1,10 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/fonts">
+        <file alias="Saira-Regular.ttf">fonts/Saira-Regular.ttf</file>
+        <file alias="Saira-SemiBold.ttf">fonts/Saira-SemiBold.ttf</file>
+        <file alias="Saira-Bold.ttf">fonts/Saira-Bold.ttf</file>
+        <file alias="Saira-ExtraBold.ttf">fonts/Saira-ExtraBold.ttf</file>
+        <file alias="IBMPlexMono-Regular.ttf">fonts/IBMPlexMono-Regular.ttf</file>
+    </qresource>
+</RCC>

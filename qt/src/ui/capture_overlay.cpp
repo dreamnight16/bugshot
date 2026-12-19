@@ -19,18 +19,16 @@ constexpr int kMinimumSelection = 8;
 
 int captionSize()
 {
-    return ui::dndl::fontSize("--d3-fs-2xs", 0);
+    return ui::dndl::fontSize("--dndl-fs-11", 0);
 }
 
 void drawBadge(QPainter &painter, const QRectF &rect, const QString &text)
 {
-    QColor fill = ui::dndl::ink();
-    fill.setAlpha(235);
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
-    painter.setBrush(fill);
+    painter.setPen(QPen(ui::dndl::headerLine(), ui::dndl::px("--dndl-border")));
+    painter.setBrush(ui::dndl::headerBg());
     painter.drawRect(rect);
     painter.setFont(ui::dndl::monoFont(captionSize()));
-    painter.setPen(ui::dndl::onInk());
+    painter.setPen(ui::dndl::headerInk());
     painter.drawText(rect.adjusted(9, 0, -9, 0), Qt::AlignCenter, text);
 }
 
@@ -77,7 +75,7 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
                 painter.drawImage(selection, image_, pixels);
                 painter.restore();
 
-                painter.setPen(QPen(ui::dndl::focus(), 2.0));
+                painter.setPen(QPen(ui::dndl::focus(), ui::dndl::kFocusRing));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRect(selection.adjusted(1, 1, -1, -1));
 
@@ -91,12 +89,13 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
                 painter.drawLine(selection.bottomRight(), selection.bottomRight() + QPointF(-tick, 0));
                 painter.drawLine(selection.bottomRight(), selection.bottomRight() + QPointF(0, -tick));
 
-                const QString dimensions = QStringLiteral("%1 x %2")
+                const QString dimensions = QStringLiteral("%1 × %2")
                                                .arg(pixels.width())
                                                .arg(pixels.height());
                 const QFontMetricsF metrics(ui::dndl::monoFont(captionSize()));
-                const QSizeF badgeSize(metrics.horizontalAdvance(dimensions) + 22, 24);
-                QPointF badge = selection.bottomRight() + QPointF(0, 8);
+                const QSizeF badgeSize(metrics.horizontalAdvance(dimensions) + 24,
+                                       ui::dndl::kControlXs);
+                QPointF badge = selection.bottomRight() + QPointF(0, ui::dndl::kSpace2);
                 if (badge.y() + badgeSize.height() > height())
                     badge.setY(selection.top() - badgeSize.height() - 8);
                 if (badge.x() + badgeSize.width() > width())
@@ -109,8 +108,8 @@ void CaptureOverlay::paintEvent(QPaintEvent *)
     if (!dragging_ && !finished_) {
         const QString message = QStringLiteral("DRAG TO SELECT   ·   ESC CANCEL");
         const QFontMetricsF metrics(ui::dndl::monoFont(captionSize()));
-        const QSizeF badgeSize(metrics.horizontalAdvance(message) + 28, 30);
-        drawBadge(painter, QRectF((width() - badgeSize.width()) / 2.0, 28, badgeSize.width(),
+        const QSizeF badgeSize(metrics.horizontalAdvance(message) + 28, ui::dndl::kControlSm);
+        drawBadge(painter, QRectF((width() - badgeSize.width()) / 2.0, ui::dndl::kSpace6, badgeSize.width(),
                                   badgeSize.height()),
                   message);
     }

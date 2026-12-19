@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Qt interface migrated to the DNDL 4.0 fixed layer: 215-token header consumption, dark command header, 200px tool rail, 24/30/36/44/48 controls, square grid canvas without image shadow, refreshed marks, empty states, menus, and status copy.
+- Bundled Saira (static 400/600/700/800) and IBM Plex Mono Regular under the SIL Open Font License; Noto Sans SC resolves from the system font stack.
+- Updated English and localized READMEs, screenshots under `qt/docs/screenshots/dndl4/` including before/after, and `qt/docs/DNDL-DECISIONS.md`.
+
 ## [1.2.1] - 2026-12-09 (installer)
 
 ### Fixed

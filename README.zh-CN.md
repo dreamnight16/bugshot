@@ -4,9 +4,9 @@
 
 Windows 桌面 UI 问题截图工具。截取显示器、区域或窗口，添加标记与备注，导出 PNG、Markdown 和 JSON。
 
-![BugShot 主窗口](qt/docs/qt-dndl-1440.png)
+![BugShot 主窗口](qt/docs/screenshots/dndl4/editor-paper-1440.png)
 
-Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125。
+Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125。终端主题：[1440x900](qt/docs/screenshots/dndl4/editor-terminal-1440.png)。紧凑布局：[1024x720](qt/docs/screenshots/dndl4/editor-paper-compact.png)。会话库：[1440x900](qt/docs/screenshots/dndl4/library-paper-1440.png)。
 
 ## 功能
 
@@ -15,7 +15,7 @@ Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125�
 - 读取前台窗口的 UI Automation 树，存入会话与 Markdown 报告。
 - 保存、打开会话；会话库显示截图时间、图像尺寸和标记数量。
 - 导出带标记的 PNG、Markdown 报告和 JSON 会话。
-- DNDL 3.0 纸面与终端主题；直角、四种字体角色、28/32/40/48 控件高度。
+- DNDL 4.0 纸面与终端主题：深色命令顶栏、200px 工具导轨、直角、三种字体角色（Noto Sans SC、Saira、IBM Plex Mono）、24/30/36/44/48 控件高度。
 - 系统托盘、关闭到托盘、单实例唤醒。
 - 只读 MCP stdio 服务。
 
@@ -23,7 +23,7 @@ Release 构建，逻辑尺寸 1440x900，显示缩放 125%，PNG 为 1800x1125�
 
 - Windows 10/11 x64。
 - 源码构建：MSYS2 UCRT64，GCC、CMake、Ninja、Qt 6.11。
-- 配置时需要 dreamnight-design 的 DNDL 3.0 Qt token 头文件。
+- 配置时需要 dreamnight-design 的 DNDL 4.0 Qt token 头文件（215 个 token）。
 
 ## 安装
 

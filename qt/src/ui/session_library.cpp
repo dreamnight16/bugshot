@@ -33,7 +33,7 @@ QString formatSize(const QSize &size)
 {
     if (size.isEmpty())
         return QStringLiteral("—");
-    return QStringLiteral("%1 x %2").arg(size.width()).arg(size.height());
+    return QStringLiteral("%1 × %2").arg(size.width()).arg(size.height());
 }
 
 QLabel *kicker(const QString &text)
@@ -73,8 +73,8 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     auto *headerText = new QVBoxLayout;
     headerText->setContentsMargins(0, 0, 0, 0);
     headerText->setSpacing(2);
-    headerText->addWidget(kicker(QStringLiteral("SESSION ASSET LIBRARY")));
-    auto *title = new QLabel(QStringLiteral("Captured sessions"));
+    headerText->addWidget(kicker(QStringLiteral("SESSION LIBRARY")));
+    auto *title = new QLabel(QStringLiteral("Saved sessions"));
     title->setObjectName(QStringLiteral("LibraryTitle"));
     headerText->addWidget(title);
     auto *rootLabel = new QLabel(root_);
@@ -92,7 +92,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     countLabel_->setAlignment(Qt::AlignRight);
     headerActions->addWidget(countLabel_);
     auto *closeButton = new QPushButton(QStringLiteral("BACK TO CANVAS"));
-    closeButton->setObjectName(QStringLiteral("Mini"));
+    closeButton->setObjectName(QStringLiteral("Secondary"));
     closeButton->setAccessibleName(QStringLiteral("Close the session library"));
     closeButton->setFixedHeight(ui::dndl::kControlSm);
     connect(closeButton, &QPushButton::clicked, this, &SessionLibrary::closeRequested);
@@ -145,7 +145,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     emptyTitle->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyTitle);
     auto *emptyBody = new QLabel(
-        QStringLiteral("Save a capture from the canvas to fill this library."));
+        QStringLiteral("Use SAVE to store a capture here."));
     emptyBody->setObjectName(QStringLiteral("Mono"));
     emptyBody->setAlignment(Qt::AlignCenter);
     emptyBody->setWordWrap(true);
@@ -167,12 +167,12 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     detailLayout->setContentsMargins(ui::dndl::kSpace3, ui::dndl::kSpace3,
                                      ui::dndl::kSpace3, ui::dndl::kSpace3);
     detailLayout->setSpacing(ui::dndl::kSpace1);
-    detailLayout->addWidget(kicker(QStringLiteral("SELECTED")));
+    detailLayout->addWidget(kicker(QStringLiteral("SELECTION")));
     selectedTitle_ = new QLabel(QStringLiteral("NO SESSION SELECTED"));
     selectedTitle_->setObjectName(QStringLiteral("Source"));
     selectedTitle_->setWordWrap(true);
     detailLayout->addWidget(selectedTitle_);
-    selectedFolder_ = new QLabel(QStringLiteral("Choose a folder from the list."));
+    selectedFolder_ = new QLabel(QStringLiteral("Select a session from the list."));
     selectedFolder_->setObjectName(QStringLiteral("Mono"));
     selectedFolder_->setWordWrap(true);
     detailLayout->addWidget(selectedFolder_);
@@ -242,7 +242,7 @@ SessionLibrary::SessionLibrary(const QString &sessionsRoot, QWidget *parent)
     // same surface as the main window footer so muted text keeps its contrast.
     auto *footerFrame = new QFrame;
     footerFrame->setObjectName(QStringLiteral("Footer"));
-    footerFrame->setFixedHeight(ui::dndl::kControlSm);
+    footerFrame->setFixedHeight(ui::dndl::kControlMd);
     auto *footer = new QHBoxLayout(footerFrame);
     footer->setContentsMargins(ui::dndl::kSpace4, 0, ui::dndl::kSpace4, 0);
     footer->setSpacing(ui::dndl::kSpace1);
@@ -363,12 +363,12 @@ void SessionLibrary::updateSelection()
     }
     QTreeWidgetItem *item = tree_->currentItem();
     if (!item) {
-        clearDetails(QStringLiteral("Choose a folder from the list."));
+        clearDetails(QStringLiteral("Select a session from the list."));
         return;
     }
     const int index = item->data(0, Qt::UserRole).toInt();
     if (index < 0 || index >= entries_.size()) {
-        clearDetails(QStringLiteral("Choose a folder from the list."));
+        clearDetails(QStringLiteral("Select a session from the list."));
         return;
     }
 
@@ -425,7 +425,7 @@ void SessionLibrary::beginDelete()
             .arg(entry.title, entry.name));
     confirmPanel_->show();
     confirmDeleteButton_->setFocus(Qt::OtherFocusReason);
-    statusLabel_->setText(QStringLiteral("Confirm the deletion, or cancel."));
+    statusLabel_->setText(QStringLiteral("Confirm delete, or cancel."));
 }
 
 void SessionLibrary::cancelDelete()

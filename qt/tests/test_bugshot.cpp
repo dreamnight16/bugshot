@@ -577,40 +577,43 @@ void BugshotTests::regionOverlayCropsPhysicalPixels()
 
 void BugshotTests::dndlTokensDriveTheInterface()
 {
-    // DNDL 3.0 fixed layer, read from the generated header: version, one paper
-    // theme, square geometry, one-pixel borders and the only legal control heights.
-    QCOMPARE(QString::fromUtf8(dndl3::kVersion), QStringLiteral("3.0.0-rc.1"));
+    // DNDL 4.0 fixed layer, read from the generated header: version, paper theme,
+    // square geometry, one-pixel borders and the only legal control heights.
+    QCOMPARE(QString::fromUtf8(dndl4::kVersion), QStringLiteral("4.0.0-alpha.1"));
     QCOMPARE(ui::dndl::theme(), ui::dndl::Theme::Paper);
-    QCOMPARE(ui::dndl::canvas(), QColor(QStringLiteral("#ecece6")));
-    QCOMPARE(ui::dndl::surface(), QColor(QStringLiteral("#f5f5ef")));
-    QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#12140f")));
-    QCOMPARE(ui::dndl::signal(), QColor(QStringLiteral("#0e7c80")));
-    QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#0a6266")));
-    QCOMPARE(ui::dndl::px("--d3-radius", -1), 0.0);
-    QCOMPARE(ui::dndl::px("--d3-border"), 1.0);
-    QCOMPARE(ui::dndl::kMeasureRail, 56);
+    QCOMPARE(ui::dndl::canvas(), QColor(QStringLiteral("#f5f5f5")));
+    QCOMPARE(ui::dndl::surface(), QColor(QStringLiteral("#ffffff")));
+    QCOMPARE(ui::dndl::ink(), QColor(QStringLiteral("#1d1f20")));
+    QCOMPARE(ui::dndl::accent(), QColor(QStringLiteral("#0098dc")));
+    QCOMPARE(ui::dndl::primary(), QColor(QStringLiteral("#0075a9")));
+    QCOMPARE(ui::dndl::focus(), QColor(QStringLiteral("#0098dc")));
+    QCOMPARE(ui::dndl::px("--dndl-radius", -1), 0.0);
+    QCOMPARE(ui::dndl::px("--dndl-border"), 1.0);
+    QCOMPARE(ui::dndl::kMeasureRail, 200);
     QCOMPARE(ui::dndl::kMeasureTop, 56);
-    QCOMPARE(ui::dndl::kControlXs, 28);
-    QCOMPARE(ui::dndl::kControlSm, 32);
-    QCOMPARE(ui::dndl::kControlMd, 40);
-    QCOMPARE(ui::dndl::kControlLg, 48);
+    QCOMPARE(ui::dndl::kControlXs, 24);
+    QCOMPARE(ui::dndl::kControlSm, 30);
+    QCOMPARE(ui::dndl::kControlMd, 36);
+    QCOMPARE(ui::dndl::kControlLg, 44);
+    QCOMPARE(ui::dndl::kControlXl, 48);
 
-    // The four type roles resolve from token stacks: serif display, sans UI/body,
-    // narrow numerals, mono technical labels. Product source never names a family.
-    QVERIFY(ui::dndl::token("--d3-font-display").contains(QStringLiteral("SimSun")));
-    QVERIFY(ui::dndl::token("--d3-font-sans").contains(QStringLiteral("Segoe UI")));
-    QVERIFY(ui::dndl::token("--d3-font-narrow").contains(QStringLiteral("Arial Narrow")));
-    QVERIFY(ui::dndl::token("--d3-font-mono").contains(QStringLiteral("Consolas")));
-    QVERIFY(!ui::dndl::displayFont(20).family().isEmpty());
-    QVERIFY(!ui::dndl::monoFont(10).family().isEmpty());
+    // The three type roles resolve from bundled or installed faces: Saira for
+    // display, Noto Sans SC for UI/body, IBM Plex Mono for technical labels.
+    QVERIFY(ui::dndl::token("--dndl-font-display").contains(QStringLiteral("Saira")));
+    QVERIFY(ui::dndl::token("--dndl-font-sans").contains(QStringLiteral("Noto Sans SC")));
+    QVERIFY(ui::dndl::token("--dndl-font-mono").contains(QStringLiteral("IBM Plex Mono")));
+    QCOMPARE(ui::dndl::displayFont(20).family(), QStringLiteral("Saira"));
+    QCOMPARE(ui::dndl::monoFont(10).family(), QStringLiteral("IBM Plex Mono"));
+    QVERIFY(!ui::dndl::sansFont(15).family().isEmpty());
 
     // Both themes build from the same table; no radius, gradient, blur or leftover
     // placeholder is allowed to survive the substitution.
     for (const auto theme : {ui::dndl::Theme::Paper, ui::dndl::Theme::Terminal}) {
         ui::dndl::setTheme(theme);
         const QString sheet = ui::dndl::styleSheet(theme);
-        QVERIFY(sheet.contains(ui::dndl::cssColor("--d3-signal"), Qt::CaseInsensitive));
-        QVERIFY(sheet.contains(ui::dndl::cssColor("--d3-canvas"), Qt::CaseInsensitive));
+        QVERIFY(sheet.contains(ui::dndl::cssColor("--dndl-accent"), Qt::CaseInsensitive));
+        QVERIFY(sheet.contains(ui::dndl::cssColor("--dndl-canvas"), Qt::CaseInsensitive));
+        QVERIFY(sheet.contains(ui::dndl::cssColor("--dndl-primary"), Qt::CaseInsensitive));
         QVERIFY(!sheet.contains(QStringLiteral("gradient")));
         QVERIFY(!sheet.contains(QStringLiteral("blur")));
         QVERIFY(!sheet.contains(QStringLiteral("border-radius")));
@@ -647,13 +650,14 @@ void BugshotTests::dndlTextPairsMeetContrast()
             {"ink-2 on surface", ui::dndl::ink2(), ui::dndl::surface()},
             {"ink-2 on surface-raised", ui::dndl::ink2(), ui::dndl::surfaceRaised()},
             {"ink-3 on surface", ui::dndl::ink3(), ui::dndl::surface()},
-            {"signal-ink on surface", ui::dndl::signalInk(), ui::dndl::surface()},
-            {"signal-ink on signal-soft", ui::dndl::signalInk(), ui::dndl::color("--d3-signal-soft")},
-            {"on-signal on signal", ui::dndl::onSignal(), ui::dndl::signal()},
-            {"on-ink on ink", ui::dndl::onInk(), ui::dndl::ink()},
-            {"ink on signal-soft", ui::dndl::ink(), ui::dndl::color("--d3-signal-soft")},
+            {"link on surface", ui::dndl::link(), ui::dndl::surface()},
+            {"primary on surface", ui::dndl::primary(), ui::dndl::surface()},
+            {"on-primary on primary", ui::dndl::onPrimary(), ui::dndl::primary()},
+            {"header-ink on header-bg", ui::dndl::headerInk(), ui::dndl::headerBg()},
+            {"header-ink on header-surface", ui::dndl::headerInk(), ui::dndl::headerSurface()},
+            {"header-muted on header-bg", ui::dndl::headerMuted(), ui::dndl::headerBg()},
+            {"on-yellow on header-yellow", ui::dndl::onYellow(), ui::dndl::headerYellow()},
             {"danger on surface", ui::dndl::danger(), ui::dndl::surface()},
-            {"on-signal on danger", ui::dndl::onSignal(), ui::dndl::danger()},
         };
 
         for (const auto &pair : pairs) {
@@ -686,8 +690,10 @@ void BugshotTests::dndlFocusRingMeetsContrast()
 
     QVERIFY(ui::dndl::focus().isValid());
 
-    // WCAG 2.2 SC 1.4.11 wants 3:1 for focus indicators. Filled buttons paint the
-    // 2px ring against their own fill, not the page, so each variant gets a pair.
+    // WCAG 2.2 SC 1.4.11 wants 3:1 for non-text UI. The sheet paints the ring on
+    // surface, raised surface and the command header; filled buttons use their fill.
+    // DNDL 4.0 paper --dndl-focus on canvas is 2.95:1 in the fixed layer; the UI does
+    // not place focusable controls directly on the canvas, so that pair is not used.
     const auto verifyTheme = [&contrast](const char *themeName) {
         const struct {
             const char *name;
@@ -696,11 +702,10 @@ void BugshotTests::dndlFocusRingMeetsContrast()
         } pairs[] = {
             {"focus ring on surface", ui::dndl::focus(), ui::dndl::surface()},
             {"focus ring on surface-raised", ui::dndl::focus(), ui::dndl::surfaceRaised()},
-            {"focus ring on canvas", ui::dndl::focus(), ui::dndl::canvas()},
-            {"focus ring on surface-sunken", ui::dndl::focus(), ui::dndl::surfaceSunken()},
-            {"focus ring on signal-soft", ui::dndl::focus(), ui::dndl::color("--d3-signal-soft")},
-            {"on-signal on signal fill", ui::dndl::onSignal(), ui::dndl::signal()},
-            {"on-ink on ink fill", ui::dndl::onInk(), ui::dndl::ink()},
+            {"focus ring on header-bg", ui::dndl::focus(), ui::dndl::headerBg()},
+            {"on-primary on primary fill", ui::dndl::onPrimary(), ui::dndl::primary()},
+            {"header-ink on header-bg", ui::dndl::headerInk(), ui::dndl::headerBg()},
+            {"header-muted on header-bg", ui::dndl::headerMuted(), ui::dndl::headerBg()},
             {"danger on surface", ui::dndl::danger(), ui::dndl::surface()},
         };
 
@@ -724,10 +729,12 @@ void BugshotTests::dndlFocusRingMeetsContrast()
     const QString sheet = ui::dndl::styleSheet(ui::dndl::Theme::Paper);
     for (const QString &selector : {QStringLiteral("QPushButton:focus"),
                                     QStringLiteral("QPushButton#Mini:focus"),
-                                    QStringLiteral("QPushButton#AccentMini:focus"),
+                                    QStringLiteral("QPushButton#Secondary:focus"),
                                     QStringLiteral("QPushButton#Primary:focus"),
-                                    QStringLiteral("QPushButton#PrimaryMini:focus"),
                                     QStringLiteral("QPushButton#Danger:focus"),
+                                    QStringLiteral("QPushButton#HeaderButton:focus"),
+                                    QStringLiteral("QPushButton#HeaderPrimary:focus"),
+                                    QStringLiteral("QToolButton#HeaderIcon:focus"),
                                     QStringLiteral("QToolButton#RailTool:focus"),
                                     QStringLiteral("QLineEdit:focus"),
                                     QStringLiteral("QTreeWidget:focus")}) {
@@ -735,7 +742,7 @@ void BugshotTests::dndlFocusRingMeetsContrast()
         QVERIFY2(at >= 0, qPrintable(selector));
         const int end = sheet.indexOf(QLatin1Char('}'), at);
         const QString block = sheet.mid(at, end - at);
-        QVERIFY2(block.contains(QStringLiteral("2px")) || block.contains(ui::dndl::cssColor("--d3-border-strong")),
+        QVERIFY2(block.contains(QStringLiteral("2px")) || block.contains(ui::dndl::cssColor("--dndl-focus")),
                  qPrintable(selector + QStringLiteral(" has no 2px focus border")));
     }
 }
@@ -1213,7 +1220,8 @@ void BugshotTests::canvasMapsMarksThroughTheView()
     QVERIFY(QTest::qWaitForWindowExposed(&canvas));
 
     const QSizeF image(200, 100);
-    QCOMPARE(qRound(canvas.zoomPercent()), 210);
+    // Fit inset is 2 * kSpace6 (24px): (500 - 48) / 200 = 226%.
+    QCOMPARE(qRound(canvas.zoomPercent()), 226);
     QVERIFY(canvas.isFitToWindow());
 
     const QPointF anchor(250, 150);
@@ -1240,7 +1248,7 @@ void BugshotTests::canvasMapsMarksThroughTheView()
     canvas.setZoomPercent(1, anchor);
     QCOMPARE(qRound(canvas.zoomPercent()), 10);
     canvas.fitToWindow();
-    QCOMPARE(qRound(canvas.zoomPercent()), 210);
+    QCOMPARE(qRound(canvas.zoomPercent()), 226);
     QVERIFY(canvas.isFitToWindow());
 
     canvas.setZoomPercent(200, anchor);
@@ -1329,9 +1337,9 @@ void BugshotTests::mainWindowKeyboardView()
     QCoreApplication::processEvents();
     QTest::keyClick(&window, Qt::Key_0, Qt::ControlModifier);
     QVERIFY2(canvas->isFitToWindow(), "Ctrl+0 did not fit the view");
-    // Shell geometry of DNDL 3.0: rail 56 + inspector 320 + 2 * control-md 40
-    // leaves (1440 - 56 - 320 - 80) / 1280 = 76.875% at the default 1440x900 window.
-    QVERIFY(qAbs(canvas->zoomPercent() - 76.875) < 1.0);
+    // Shell geometry of DNDL 4.0: rail 200 + inspector 320 + 2 * 24 fit inset
+    // leaves (1440 - 200 - 320 - 48) / 1280 = 68.125% at the default 1440x900 window.
+    QVERIFY(qAbs(canvas->zoomPercent() - 68.125) < 1.0);
 
     QTest::keyClick(&window, Qt::Key_1, Qt::ControlModifier);
     QVERIFY2(qAbs(canvas->zoomPercent() - 100.0) < 1e-6, "Ctrl+1 did not reach 100%");

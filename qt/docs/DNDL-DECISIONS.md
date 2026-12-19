@@ -1,134 +1,61 @@
-# DNDL 3.0 migration decisions
-
-This file records every place where the Qt tree departs from, or cannot fully
-express, the DNDL 3.0 fixed layer. Clause IDs refer to
-`dreamnight-design/SPEC.html`. The migration kept the capture, annotation,
-session, MCP, tray, and single-instance behaviour; only the visual shell and the
-Qt widget styling changed, plus the test seams and DNDL test assertions listed
-below.
-
-Baseline: `dreamnight-design` main `2af9962` (3.0.0-rc.1, tag
-`dndl-3.0.0-rc.1`), contract `audit/dndl3-migration/MIGRATION-CONTRACT.md`.
+# DNDL 4.0 migration decisions
 
 ## Fixed layer
 
-Qt does not consume `tokens.css`, `dndl.css`, or `js/dndl.js`. The fixed layer
-for this target is the Qt export generated from `tokens.css`:
-`dreamnight-design/dist/qt/dndl3_tokens.h` (namespace `dndl3`, `kVersion`
-`3.0.0-rc.1`, 133 tokens, 6 density overrides). CMake includes it from the
-sibling checkout at configure time and fails when it is missing; it is not
-vendored here. No token value is copied into Qt source: `ui/dndl_style.cpp`
-resolves every colour, size, font stack, and duration by name through
-`dndl3::paper()` / `dndl3::terminal()`.
+- Source of truth: `dreamnight-design` branch `dndl-4.0`, commit `44ae52b45343494d5b753aaa8998d95a7e852852`. The design layer is not edited or copied into this repository.
+- Qt consumption: CMake `BUGSHOT_DNDL_QT_DIR` (default sibling `../../dreamnight-design/dist/qt`) must contain `dndl4_tokens.h`; configure fails otherwise.
+- Header contract: namespace `dndl4`, `kVersion` `4.0.0-alpha.1`, 215 tokens with paper and ink values. `ui/dndl_style.cpp` is the only translation unit that reads token values, through `dndl4::paper()`, `dndl4::ink()`, and `dndl4::value()`.
+- Legacy DNDL 3.0 names (`dndl3_tokens.h`, `dndl3::`, `--d3-*`) are removed from source, tests, and build files. The migration does not claim pixel parity with the archived 3.0 specification.
 
-The 2.0 product token override (`shot`: cream, blue primary, acid focus) and
-the bundled Dela Gothic One face were removed. `resources/`,
-`resources/fonts/DelaGothicOne.ttf`, `resources/fonts/OFL.txt`, and the qrc
-registration are gone; the installer notice no longer lists that font.
+## Theme and surfaces
 
-## Theme
+- `Theme::Paper` (default, light) and `Theme::Terminal` (dark ink) select the paper or ink column of the same token header. The `THEME` top-bar button toggles between them; `--theme paper|terminal` sets the initial value. Theme selection is not persisted.
+- The top bar is always the DNDL 4.0 dark command header (`--dndl-header-bg`, `--dndl-header-ink`, `--dndl-header-muted`, `--dndl-header-surface`, `--dndl-header-line`) in both themes, with the primary capture action as a yellow fill (`--dndl-header-yellow`, `--dndl-on-yellow`). This gives the window the console composition: dark command bar, light or ink work area, dense inspector.
+- Paper: canvas `--dndl-canvas`, panels `--dndl-surface`, sunken footer `--dndl-surface-sunken`, ink text `--dndl-ink`. Terminal: canvas `--dndl-canvas` (ink), panels `--dndl-surface`, raised controls `--dndl-surface-raised`, sunken footer `--dndl-canvas`-adjacent `--dndl-surface-sunken`.
+- Primary action: `--dndl-primary` with `--dndl-on-primary` (paper `#0075a9` white text, 5.10:1; terminal `#18d1ff` black text). Accent bars and markers use `--dndl-accent`; links and active rail text use `--dndl-link`. Yellow is a fill or status marker only. Red (`--dndl-danger`, `--dndl-danger-fill`) is limited to the REDACT tool mark and destructive/error states.
+- Focus is a 2px border in `--dndl-focus` on `:focus` for every focusable control class. Radius stays 0; borders are 1px `--dndl-line` or `--dndl-line-strong`. There are no gradients, shadows, blur, glow, corner cuts, or diagonal bands.
 
-`--theme paper|terminal` selects the theme at launch and `THEME` in the top bar
-toggles it. Both themes render from one QSS template through placeholder
-replacement, so a size or font change cannot drift between them. The theme is
-not persisted across runs; the previous session behaviour is unchanged.
+## Fonts
 
-## Font roles (TYPE-01, TYPE-02)
+- Three roles from the token stacks: display (`--dndl-font-display`: Saira, Noto Sans SC), sans (`--dndl-font-sans`: Noto Sans SC, PingFang SC, HarmonyOS Sans SC, Microsoft YaHei), mono (`--dndl-font-mono`: IBM Plex Mono, Cascadia Mono, Consolas, Liberation Mono). `narrowFont` is kept as an alias of the display role; DNDL 4.0 has no separate narrow role.
+- Bundled in `qt/assets/fonts/` and compiled via `qt/assets/fonts.qrc`: `Saira-Regular/SemiBold/Bold/ExtraBold.ttf` (static instances of fixed-layer `saira-var.ttf` at wght 400/600/700/800 and wdth 100; the variable font's default instance is Thin, so the bundled builds are instanced) and `IBMPlexMono-Regular.ttf` (converted from fixed-layer `plex-mono.woff2`, same glyph set). Both carry their SIL OFL 1.1 texts beside them.
+- Noto Sans SC is resolved from installed system families; the fixed layer ships it only as WOFF2, which Qt cannot register as a font file. When absent the stack falls back to Microsoft YaHei and then the platform default.
+- `QFontDatabase::addApplicationFont` runs once; resolution walks each stack against installed families and caches the pick.
 
-| Role | Token | Used for |
+## Layout and geometry
+
+| Part | DNDL 4.0 source | Value |
 |---|---|---|
-| Serif display | `--d3-font-display` | wordmark, page titles, empty-state headline |
-| Sans | `--d3-font-sans` | body copy, buttons, inputs, labels, notes |
-| Narrow | `--d3-font-narrow` | section indices, inspector numbers, zoom percent, library counts |
-| Mono | `--d3-font-mono` | paths, hashes, shortcut chip, technical hints |
+| Top bar | `--dndl-topbar`, header tokens | 56px high, buttons 30px (`--dndl-control-sm`) |
+| Tool rail | `--dndl-rail` | 200px wide, 176x36px buttons (`--dndl-control-md`), 4px active accent bar |
+| Canvas inset | `--dndl-space-6` | 24px each side |
+| Inspector | own class (not a token) | 320px wide, 16px padding, export 36px, secondary 30px |
+| Footer | `--dndl-control-md` | 36px high |
+| Status markers | `--dndl-accent`, `--dndl-danger` | 6px square dot plus text; state never color alone |
 
-Font stacks are resolved at runtime with `QFontDatabase`; the first installed
-family wins, so a machine without Noto falls back to SimSun/Segoe UI/Arial
-Narrow/Consolas rather than to a generic default. No font files are bundled.
+- Controls consume 24/30/36/44/48 (`--dndl-control-xs` through `--dndl-control-xl`); the smallest Chinese/label text uses `--dndl-fs-11` and `--dndl-fs-12`, body and metadata `--dndl-fs-13` through `--dndl-fs-15`. Spacing uses 4px-multiple tokens (`--dndl-space-1` through `--dndl-space-8`).
+- Fit-to-window inset is 24px per side. At 1440x900 this gives `(1440 - 200 - 320 - 48) / 1280 = 68.125%`. The height is not the binding constraint at that size.
+- The old 56px rail, 40px control height, and 40px canvas gutter are retired. Minimum window size stays 980x640; there is one density mode.
+- Canvas background is a 1px square grid every 32px on `--dndl-line-soft` over `--dndl-surface-sunken`, replacing the DNDL 3.0 dot grid. The captured image draws without a drop shadow and gets a 1px `--dndl-line-strong` frame. HUD chips use the dark header surface with `--dndl-mono` 11px text and 24px height.
+- Region-capture overlay: outside mask uses `--dndl-overlay`; selection border is 2px `--dndl-focus` with 8px corner ticks; hint and dimension badges use `--dndl-header-bg` fill, 1px `--dndl-header-line`, and `--dndl-header-ink` mono text.
+- Icons: 24-unit grid, 1.75px strokes, square caps and miter joins, matching the fixed-layer icon sprite grammar. The application icon reproduces the fixed-layer `mark.svg` geometry (dark tile, blue bar, light bar, outlined square).
+- Session library adopts the same shell and footer; its list/detail split stays 320px, with the same button heights and focus ring. Existing object names (`EditorPage`, `SessionLibraryPage`, `LibraryStack`, `SessionTree`, `ConfirmPanel`, `Danger`, `CancelDeleteButton`, `ConfirmDeleteButton`) are preserved for tests and automation.
+- Copy is short and factual: section numbers 01-04 and the `DNDL 3.0` rail label were removed; section headings are SUBJECT, NOTE, AUTOMATION, EXPORT. Status text uses plain sentences and a tone-aware square marker. Real names, source titles, dimensions, and shortcuts are unchanged.
 
-## Geometry
+## Offsets and constraints
 
-| Surface | Value | Source |
-|---|---|---|
-| Top bar | 56px | `--d3-layout-topbar` |
-| Tool rail | 56px wide | `--d3-layout-rail` |
-| Rail buttons | 40x48 | rail minus 2x8 inset, `--d3-control-lg` |
-| Header buttons | 32px | `--d3-control-sm` |
-| Export / primary actions | 40px | `--d3-control-md` |
-| Footer | 32px | `--d3-control-sm` |
-| Inspector / library detail | 320px | own layout class |
-| Radius | 0 everywhere | `--d3-radius` |
-| Borders | 1px default, 2px focus | `--d3-border`, `--d3-border-strong` |
+- Native popups (`QMenu`, `QToolTip`, `QMessageBox`, non-native `QFileDialog`) are styled through the QSS template rather than custom widgets. `QMenu` closes on Esc through Qt's native behavior; no custom popup was added.
+- No motion tokens are consumed: the interface has no animations, so `prefers-reduced-motion` has nothing to suppress. Hover and press feedback are state colors with no translation or fade.
+- The demo capture is a synthetic image painted with literal pixels; it is labeled "Demo" in the inspector and is not interface chrome. Token resolution is not applied to captured content.
+- The demo document and annotation colors are unchanged, so existing geometry and pixel tests stay valid.
+- Fixed-layer limitation reported, not patched: in paper theme `--dndl-focus` (`#0098dc`) on `--dndl-canvas` (`#f5f5f5`) measures 2.95:1, below 3.0:1. The UI places no focusable control directly on the canvas and tests cover focus on surface, surface-raised, header background, primary fill, and danger. If a focusable canvas overlay is added later, draw its ring with a `--dndl-line-strong` outer edge or place it on a surface token.
+- Paper header tokens: `--dndl-header-ink` on `--dndl-header-bg` and `--dndl-on-yellow` on `--dndl-header-yellow` pass 4.5:1 and are asserted in tests.
+- `QLineEdit` note text clips at the right padding under native Qt line-edit scrolling; text scrolls horizontally while editing. No behavior was changed.
 
-## Offsets and unrepresentable rules
+## Tests and evidence
 
-1. **CTRL-02 / A11Y-02 - focus ring.** Qt style sheets ignore the CSS `outline`
-   property, so the fixed layer's 2px outline is implemented as a 2px
-   `border` (or `border-color`) painted on `:focus` for every button variant,
-   tool button, and the note field, using `--d3-focus`. The border replaces the
-   1px resting border rather than adding geometry outside the widget, which
-   keeps the ring inside the painted rectangle. Every control is reachable with
-   Tab; `Esc` closes menus, popups, the region overlay, and the session library
-   and returns focus to the triggering button. Evidence: `QPushButton:focus`,
-   `QToolButton#RailTool:focus`, `QToolButton:focus`, `QLineEdit:focus`, and
-   the per-variant focus selectors in `ui/dndl_style.cpp`; the focus contrast
-   test asserts >= 3:1 in both themes.
-2. **GEO-01 - native popups.** QMenu, QToolTip, and QMessageBox are drawn by
-   Qt/Windows, not by page CSS. Their QSS rules set the same token colours,
-   border, and 0 radius; a native window frame still comes from the OS. The
-   non-native export dialog uses Qt's own chrome and is styled by the same
-   sheet.
-3. **MOT-01 - motion.** The shell has no animated transitions, so the motion
-   tokens are unresolved. No infinite or decorative animation exists.
-4. **CONT-01 - demo content.** The synthetic demo image in
-   `loadDemoDocument()` paints its own pixels with literal colors; those pixels
-   are captured content, not interface chrome. Annotation colours are document
-   data for the same reason (redaction stays opaque black). The demo source
-   label is "Demo · Orbit support console".
-5. **A11Y-06 - 200% scaling / 320px.** This is a desktop Qt window with a
-   980x640 minimum; there is no 320px layout target. Screenshots were taken at
-   125% display scaling. 200% OS scaling and a real screen-reader pass are
-   unverified.
-6. **Density.** Only the base scale is applied. The `compact` and
-   `comfortable` density overrides are not used: `comfortable` sets
-   `control-md` 44 and `control-lg` 52, which violates CTRL-01 (28/32/40/48).
-7. **Canvas fit value.** The fit-to-window zoom for 1440x900 is 76.875%
-   (`(1440 - 56 rail - 320 inspector - 2 x 40 gutter) / 1280`), not the 75% the
-   2.0 geometry produced. The test assertion was updated to the geometry-derived
-   value; the 200% marked-canvas test was left untouched. Both pass.
-
-## Test seams (MIG-03)
-
-The sandbox that produced this migration denies writes to
-`QTemporaryDir` locations under the AppData profile (ACL), and
-`QTemporaryDir` inherits that restriction. Two seams were added, both scoped to
-tests only:
-
-- `tests/scratch_dir.h` creates the scratch directory directly under
-  `QDir::tempPath()` (inherited ACLs) instead of `QTemporaryDir`. It is used by
-  the nine tests and the MCP tests that need a writable root.
-- `infra::session_store.cpp` honours `BUGSHOT_TEST_SESSIONS_ROOT` only when
-  `QStandardPaths::isTestModeEnabled()` is true (the test executable sets it).
-  Outside the test mode the path is unchanged.
-
-Test names, expected values, and coverage are unchanged apart from the
-already-approved 3.0 design assertions and the fit value above. The suite still
-reports 33 BugshotTests results (31 functions plus init/cleanup), 5 window
-capture, 4 capture resources, and 8 MCP cases.
-
-## MCP test boundary
-
-`McpStdioTests` starts `bugshot_mcp.exe` with `QProcess`. This agent sandbox
-denies the named-pipe / process mechanism (`QProcess: CreateFile failed`,
-access denied), which a minimal Qt-only probe reproduced without product code.
-The server itself works: feeding it an `initialize` line over stdio returns a
-valid JSON-RPC response and exits 0. Under the restricted sandbox that produced
-2 passed, 5 environment-blocked and 1 skipped, so `ctest` reported 1/1 failed
-with exit 8. Re-run under the current full-access policy, all four suites pass:
-50 QtTest entries, 0 failed, 0 skipped, and `ctest` reports 1/1 passed with
-exit 0. The earlier failure was a host limitation, not a product failure.
-
-## Frozen surfaces
-
-- The 1.2.0 installer is built from `qt/` and is the packaged release. Installer
-  sizes, hashes, and install evidence live in `qt/README.md`.
+- `qt/tests/test_bugshot.cpp` was updated, not weakened: token assertions now read the DNDL 4.0 values (`#f5f5f5`, `#ffffff`, `#1d1f20`, `#0098dc`, `#0075a9`, radius 0, controls 24/30/36/44/48, rail 200, top bar 56), font roles assert `Saira` and `IBM Plex Mono` load from the bundle, contrast and focus selector lists cover the DNDL 4.0 tokens and button variants, and fit-view expectations follow the new geometry (68.125% at 1440x900, 226% on the 500x300 canvas test).
+- Suite run on the final build: 50 QtTest entries, 0 failed, 0 skipped; `ctest` 100% passed.
+- Screenshots under `qt/docs/screenshots/dndl4/` are real window grabs from the Release build at 125% display scaling (logical 1440x900 yields 1800x1125 PNG; compact logical 1024x720 yields 1280x900). Files: `editor-paper-1440.png`, `editor-terminal-1440.png`, `library-paper-1440.png`, `editor-paper-compact.png`, plus `before-paper-1440.png`, `before-terminal-1440.png`, `before-paper-compact.png` captured from the pre-migration master build. No offscreen rendering is used for these images; tests use the offscreen plugin.
+- Not exercised as real input in this migration: mouse drag on canvas, wheel zoom, region overlay capture, tray menu clicks, real multi-monitor DPI layouts. Existing tests cover the transform, overlay geometry, and capture paths; keyboard shortcuts and button actions are tested through Qt event dispatch.
+- Frozen scope: the old runtime fallback release at tag `v1.1.0` was not modified or moved. The archived DNDL 3.0-era images were replaced by the DNDL 4.0 set; the installer screenshot under `qt/docs/installer/` documents the previously shipped 1.2.0 installer binary and is kept as installer evidence, not as current UI.

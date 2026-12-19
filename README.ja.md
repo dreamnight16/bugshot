@@ -4,9 +4,9 @@
 
 Windows 向けの UI 不具合キャプチャツール。ディスプレイ、範囲、ウィンドウを撮影し、マークとメモを追加して PNG、Markdown、JSON に書き出す.
 
-![BugShot メインウィンドウ](qt/docs/qt-dndl-1440.png)
+![BugShot メインウィンドウ](qt/docs/screenshots/dndl4/editor-paper-1440.png)
 
-Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x1125。
+Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x1125。terminal テーマ: [1440x900](qt/docs/screenshots/dndl4/editor-terminal-1440.png)。コンパクトレイアウト: [1024x720](qt/docs/screenshots/dndl4/editor-paper-compact.png)。セッションライブラリ: [1440x900](qt/docs/screenshots/dndl4/library-paper-1440.png)。
 
 ## 機能
 
@@ -15,7 +15,7 @@ Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x
 - 前面ウィンドウの UI Automation ツリーを読み取り、セッションと Markdown レポートに保存。
 - セッションの保存と読み込み。セッションライブラリは撮影時刻、画像サイズ、マーク数を表示。
 - 注釈付き PNG、Markdown レポート、JSON セッションの書き出し。
-- DNDL 3.0 の paper と terminal テーマ。直角、4 種類のフォントロール、28/32/40/48 のコントロール高。
+- DNDL 4.0 の paper と terminal テーマ。ダークなコマンドヘッダー、200px のツールレール、直角、3 種類のフォントロール（Noto Sans SC、Saira、IBM Plex Mono）、24/30/36/44/48 のコントロール高。
 - システムトレイ、トレイへの格納、単一インスタンスの呼び出し。
 - 読み取り専用の MCP stdio サーバー。
 
@@ -23,7 +23,7 @@ Release ビルド、論理サイズ 1440x900、表示倍率 125%、PNG は 1800x
 
 - Windows 10/11 x64。
 - ソースビルド: MSYS2 UCRT64、GCC、CMake、Ninja、Qt 6.11。
-- 設定時に dreamnight-design の DNDL 3.0 Qt トークンヘッダーが必要。
+- 設定時に dreamnight-design の DNDL 4.0 Qt トークンヘッダー（215 トークン）が必要。
 
 ## インストール
 

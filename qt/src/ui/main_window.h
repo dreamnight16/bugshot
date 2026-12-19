@@ -102,6 +102,7 @@ private:
     QLabel *selectionLabel_ = nullptr;
     QLabel *uiaLabel_ = nullptr;
     QLabel *statusLabel_ = nullptr;
+    QLabel *statusDot_ = nullptr;
     QLabel *zoomLabel_ = nullptr;
     QLineEdit *noteEdit_ = nullptr;
     QPushButton *themeButton_ = nullptr;

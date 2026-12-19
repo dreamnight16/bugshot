@@ -29,18 +29,12 @@ constexpr qreal kMaxZoom = 8.0;
 constexpr qreal kZoomStep = 1.25;
 constexpr qreal kKeepVisible = 96.0;
 
-void drawChip(QPainter &painter, const QRectF &rect, const QString &text, const QColor &textColor,
-              const QColor &fill = QColor())
+void drawChip(QPainter &painter, const QRectF &rect, const QString &text, const QColor &textColor)
 {
-    QColor surface = fill;
-    if (!surface.isValid()) {
-        surface = ui::dndl::ink();
-        surface.setAlpha(230);
-    }
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
-    painter.setBrush(surface);
+    painter.setPen(QPen(ui::dndl::headerLine(), ui::dndl::px("--dndl-border")));
+    painter.setBrush(ui::dndl::headerBg());
     painter.drawRect(rect);
-    painter.setFont(ui::dndl::monoFont(ui::dndl::fontSize("--d3-fs-2xs", 0)));
+    painter.setFont(ui::dndl::monoFont(ui::dndl::fontSize("--dndl-fs-11", 0)));
     painter.setPen(textColor);
     painter.drawText(rect.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
@@ -100,10 +94,10 @@ qreal CanvasWidget::fitScale() const
 {
     if (!document_->hasImage() || size().isEmpty())
         return 0.0;
-    // The inset stays on the control scale so the fit factor follows the shell
-    // geometry: 1440 - rail 56 - inspector 320 - 2 * control-md 40 = 76.875% of 1280.
+    // The inset stays on the spacing scale so the fit factor follows the shell
+    // geometry: 1440 - rail 200 - inspector 320 - 2 * space-6 24 = 68.125% of 1280.
     const Viewport fitted =
-        viewportFor(document_->image().size(), size(), ui::dndl::kControlMd);
+        viewportFor(document_->image().size(), size(), ui::dndl::kSpace6);
     return fitted.valid() ? fitted.scale : 0.0;
 }
 
@@ -250,7 +244,7 @@ QColor CanvasWidget::colorForCurrentTool() const
         return ui::dndl::danger();
     if (tool_ == Tool::Redaction)
         return QColor(Qt::black);
-    return ui::dndl::signal();
+    return ui::dndl::accent();
 }
 
 Annotation CanvasWidget::buildPreview() const
@@ -270,43 +264,34 @@ Annotation CanvasWidget::buildPreview() const
 
 void CanvasWidget::drawEmptyState(QPainter &painter)
 {
-    const QRectF frame(width() / 2.0 - 240, height() / 2.0 - 150, 480, 300);
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
+    const QRectF frame(width() / 2.0 - 240, height() / 2.0 - 140, 480, 280);
+    painter.fillRect(frame, ui::dndl::surface());
+    painter.fillRect(QRectF(frame.left(), frame.top(), frame.width(), ui::dndl::kBar),
+                     ui::dndl::accent());
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--dndl-border")));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(frame);
 
-    const QColor accent = ui::dndl::signal();
-    painter.setPen(QPen(accent, 2.0));
-    const qreal tick = 18.0;
-    painter.drawLine(frame.topLeft(), frame.topLeft() + QPointF(tick, 0));
-    painter.drawLine(frame.topLeft(), frame.topLeft() + QPointF(0, tick));
-    painter.drawLine(frame.topRight(), frame.topRight() + QPointF(-tick, 0));
-    painter.drawLine(frame.topRight(), frame.topRight() + QPointF(0, tick));
-    painter.drawLine(frame.bottomLeft(), frame.bottomLeft() + QPointF(tick, 0));
-    painter.drawLine(frame.bottomLeft(), frame.bottomLeft() + QPointF(0, -tick));
-    painter.drawLine(frame.bottomRight(), frame.bottomRight() + QPointF(-tick, 0));
-    painter.drawLine(frame.bottomRight(), frame.bottomRight() + QPointF(0, -tick));
-
-    painter.setPen(QPen(ui::dndl::lineStrong(), 1.0));
-    painter.drawLine(QPointF(width() / 2.0 - 20, height() / 2.0 - 56),
-                     QPointF(width() / 2.0 + 20, height() / 2.0 - 56));
-    painter.drawLine(QPointF(width() / 2.0, height() / 2.0 - 76),
-                     QPointF(width() / 2.0, height() / 2.0 - 36));
-
-    painter.setFont(ui::dndl::displayFont(ui::dndl::fontSize("--d3-fs-3xl", 0)));
+    painter.setFont(ui::dndl::displayFont(ui::dndl::fontSize("--dndl-fs-24", 0), true));
     painter.setPen(ui::dndl::ink());
-    painter.drawText(QRectF(frame.left(), height() / 2.0 - 20, frame.width(), 44),
-                     Qt::AlignHCenter | Qt::AlignVCenter, QStringLiteral("NO CAPTURE YET"));
+    painter.drawText(QRectF(frame.left() + ui::dndl::kSpace6, frame.top() + ui::dndl::kSpace7,
+                            frame.width() - 2 * ui::dndl::kSpace6, 40),
+                     Qt::AlignHCenter | Qt::AlignVCenter, QStringLiteral("NO CAPTURE"));
 
-    painter.setFont(ui::dndl::sansFont(ui::dndl::fontSize("--d3-fs-sm", 0)));
+    painter.setFont(ui::dndl::sansFont(ui::dndl::fontSize("--dndl-fs-14", 0)));
     painter.setPen(ui::dndl::ink2());
-    painter.drawText(QRectF(frame.left() + 40, height() / 2.0 + 30, frame.width() - 80, 48),
+    painter.drawText(QRectF(frame.left() + ui::dndl::kSpace6, frame.top() + 88,
+                            frame.width() - 2 * ui::dndl::kSpace6, 56),
                      Qt::AlignHCenter | Qt::TextWordWrap,
-                     QStringLiteral("Freeze a display with CAPTURE, or drag a region with REGION. "
-                                    "Marks stay editable until you export."));
+                     QStringLiteral("Use CAPTURE for the active display, or REGION to select an area.\n"
+                                    "Marks stay editable until export."));
 
-    drawChip(painter, QRectF(frame.center().x() - 88, frame.bottom() - 44, 176, 26),
-             QStringLiteral("CTRL+SHIFT+1  /  2"), ui::dndl::onInk());
+    painter.setFont(ui::dndl::monoFont(ui::dndl::fontSize("--dndl-fs-12", 0)));
+    painter.setPen(ui::dndl::ink3());
+    painter.drawText(QRectF(frame.left() + ui::dndl::kSpace6, frame.bottom() - 64,
+                            frame.width() - 2 * ui::dndl::kSpace6, 32),
+                     Qt::AlignHCenter | Qt::AlignVCenter,
+                     QStringLiteral("CTRL+SHIFT+1  DISPLAY   ·   CTRL+SHIFT+2  REGION"));
 }
 
 void CanvasWidget::drawImage(QPainter &painter)
@@ -316,10 +301,6 @@ void CanvasWidget::drawImage(QPainter &painter)
     if (target.isEmpty())
         return;
 
-    QColor shadowColor = ui::dndl::ink();
-    shadowColor.setAlpha(70);
-    const QRectF shadow = target.translated(ui::dndl::kSpace05, ui::dndl::kSpace05);
-    painter.fillRect(shadow, shadowColor);
     painter.drawImage(target, document_->image());
 
     painter.save();
@@ -332,23 +313,24 @@ void CanvasWidget::drawImage(QPainter &painter)
     }
     painter.restore();
 
-    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--d3-border")));
+    painter.setPen(QPen(ui::dndl::lineStrong(), ui::dndl::px("--dndl-border")));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(target);
 
-    const QString dimensions = QStringLiteral("%1 x %2")
+    const QString dimensions = QStringLiteral("%1 × %2")
                                    .arg(document_->image().width())
                                    .arg(document_->image().height());
     // HUD stays at a fixed canvas position: the image can grow past the viewport
     // at 100% and take any chip anchored to its corner off screen. The bottom
     // margin leaves the capture header readable when the view is fitted.
-    const qreal hudY = height() - 40;
-    drawChip(painter, QRectF(18, hudY, 150, 22), dimensions, ui::dndl::onInk());
-    drawChip(painter, QRectF(176, hudY, 128, 22),
+    const qreal hudY = height() - ui::dndl::kSpace4 - ui::dndl::kControlXs;
+    drawChip(painter, QRectF(ui::dndl::kSpace4, hudY, 144, ui::dndl::kControlXs), dimensions,
+             ui::dndl::headerInk());
+    drawChip(painter, QRectF(ui::dndl::kSpace4 + 152, hudY, 132, ui::dndl::kControlXs),
              QStringLiteral("%1%  %2")
                  .arg(qRound(view.scale * 100.0))
                  .arg(fitMode_ ? QStringLiteral("FIT") : QStringLiteral("MANUAL")),
-             ui::dndl::onInk());
+             ui::dndl::headerInk());
 }
 
 void CanvasWidget::paintEvent(QPaintEvent *)
@@ -356,11 +338,12 @@ void CanvasWidget::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.fillRect(rect(), ui::dndl::surfaceSunken());
 
-    painter.setPen(QPen(ui::dndl::line(), ui::dndl::px("--d3-border")));
-    for (int x = 24; x < width(); x += 32) {
-        for (int y = 24; y < height(); y += 32)
-            painter.drawPoint(x, y);
-    }
+    painter.setPen(QPen(ui::dndl::line(), ui::dndl::px("--dndl-border")));
+    const int step = ui::dndl::kSpace7;
+    for (int x = step; x < width(); x += step)
+        painter.drawLine(x, 0, x, height());
+    for (int y = step; y < height(); y += step)
+        painter.drawLine(0, y, width(), y);
 
     if (!document_->hasImage())
         drawEmptyState(painter);

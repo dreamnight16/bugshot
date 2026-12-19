@@ -14,13 +14,13 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-The DNDL 3.0 token header comes from a sibling dreamnight-design checkout. Set `-DBUGSHOT_DNDL_QT_DIR` when it lives elsewhere.
+The DNDL 4.0 token header (215 tokens) comes from a sibling dreamnight-design checkout. Set `-DBUGSHOT_DNDL_QT_DIR` when it lives elsewhere.
 
 ## Code
 
 - C++20, Qt 6.11, RAII, value semantics, const correctness.
 - No raw `new`/`delete`; ownership stays explicit.
-- UI colours, sizes, and fonts come from `ui/dndl_style.cpp` token resolution. Do not copy token values into widgets.
+- UI colours, sizes, and fonts come from `ui/dndl_style.cpp` token resolution. Do not copy token values into widgets; bundled Saira and IBM Plex Mono files live under `qt/assets/fonts/` with their OFL licenses.
 - Capture, annotation, and session data stay separate from the view transform.
 - Tests use Qt Test and run with the offscreen platform plugin.
 

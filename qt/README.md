@@ -2,11 +2,11 @@
 
 C++20 / Qt 6 implementation of BugShot. The Windows GUI and the `bugshot_mcp` server share `bugshot_core`; capture and annotation stay in the document layer, the view transform stays in the canvas.
 
-![BugShot main window at 1440x900](docs/qt-dndl-1440.png)
+![BugShot main window at 1440x900](docs/screenshots/dndl4/editor-paper-1440.png)
 
-Release build, logical 1440x900, 125% display scaling (PNG 1800x1125). Terminal theme: [1440x900](docs/qt-dndl-1440-terminal.png). Smaller layouts: [1280x820](docs/qt-dndl-1280.png), [980x640](docs/qt-dndl-980.png).
+Release build, logical 1440x900, 125% display scaling (PNG 1800x1125). Terminal theme: [1440x900](docs/screenshots/dndl4/editor-terminal-1440.png). Compact layout: [1024x720](docs/screenshots/dndl4/editor-paper-compact.png). Session library: [1440x900](docs/screenshots/dndl4/library-paper-1440.png).
 
-View states: [fit](docs/qt-view-fit-1440.png), [100%](docs/qt-view-100-1440.png), [200%](docs/qt-view-200-1440.png), [100% panned](docs/qt-view-pan-1440.png). Session library: [1440x900](docs/qt-library-1440.png), [980x640](docs/qt-library-980.png).
+Before the DNDL 4.0 migration, captured from the same 1440x900 / 125% setup: [paper](docs/screenshots/dndl4/before-paper-1440.png), [terminal](docs/screenshots/dndl4/before-terminal-1440.png), [compact 1024x720](docs/screenshots/dndl4/before-paper-compact.png).
 
 ## Scope
 
@@ -16,7 +16,7 @@ View states: [fit](docs/qt-view-fit-1440.png), [100%](docs/qt-view-100-1440.png)
 - Session save/open, library, corrupt-entry detection, and deletion with confirmation.
 - UI Automation snapshot of the foreground window, stored in the session and Markdown report.
 - PNG, Markdown, and JSON export.
-- DNDL 3.0 paper and terminal themes, four font roles, zero radius, 28/32/40/48 control heights.
+- DNDL 4.0 paper and terminal themes: dark command header, 200px tool rail, zero radius, three font roles (Noto Sans SC, Saira, IBM Plex Mono), 24/30/36/44/48 control heights.
 - System tray, close-to-tray, single-instance handoff.
 - Read-only MCP server over stdio.
 
@@ -26,17 +26,17 @@ Not implemented: auto-update, non-English interface.
 
 | Surface | Object | Actions | Geometry |
 |---|---|---|---|
-| Top bar | Command set | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, LIBRARY, EXPORT | 56px high, 32px buttons |
-| Tool rail | Mark tool | V, A, R, F, P, X or click | 56px wide, 40x48px buttons |
-| Canvas | Capture and marks | drag to draw, wheel zoom, middle/Space pan, Delete removes selection | 40px gutter, 1px image edge |
-| Inspector | Selected mark or document | note edit, COPY MARKDOWN, EXPORT BUNDLE | 320px wide, 16px inset |
-| Session library | Saved session | arrows select, Enter opens, Delete confirms, REFRESH, BACK | 44px rows, 320px detail |
+| Top bar | Command set | CAPTURE, REGION, WINDOW, UIA, undo, redo, SAVE, OPEN, LIBRARY, EXPORT, THEME | 56px high, 30px buttons |
+| Tool rail | Mark tool | V, A, R, F, P, X or click | 200px wide, 176x36px buttons |
+| Canvas | Capture and marks | drag to draw, wheel zoom, middle/Space pan, Delete removes selection | 24px inset, 32px square grid, 1px image edge, no image shadow |
+| Inspector | Selected mark or document | note edit, COPY MARKDOWN, EXPORT BUNDLE | 320px wide, 16px inset, 36px export button |
+| Session library | Saved session | arrows select, Enter opens, Delete confirms, REFRESH, BACK | 36px footer, 30px buttons, 320px detail |
 
 Selecting a tool changes the canvas pointer action. Selecting a mark feeds all four inspector sections. Save and export consume the document the canvas edited. The layout keeps these surfaces separate; DNDL supplies tokens and component rules.
 
 ## Tokens
 
-CMake reads `dist/qt/dndl3_tokens.h` from a sibling `dreamnight-design` checkout and fails at configure time when the header is missing. `ui/dndl_style.cpp` is the only translation unit that reads token values. It resolves colour, size, font stack, and focus tokens by name through `dndl3::paper()` and `dndl3::terminal()`, then builds one QSS template per theme. The window, canvas, icons, and capture overlay consume that layer. No token value or font file is vendored here.
+CMake reads `dist/qt/dndl4_tokens.h` from a sibling `dreamnight-design` checkout and fails at configure time when the header is missing. The fixed layer is `dreamnight-design` branch `dndl-4.0` at commit `44ae52b` (`dndl4::kVersion` is `4.0.0-alpha.1`; 215 tokens, paper and ink values). `ui/dndl_style.cpp` is the only translation unit that reads token values. It resolves colour, size, font stack, focus, and font-size tokens by name through `dndl4::paper()` and `dndl4::ink()`, then builds one QSS template per theme. The header is not copied into this repository and no token value is edited here. The window, canvas, icons, and capture overlay consume that layer.
 
 The synthetic demo image and annotation colours use literal pixels. They are captured content, not interface chrome.
 
@@ -52,7 +52,7 @@ cmake --build qt/build --parallel
 ctest --test-dir qt/build --output-on-failure
 ```
 
-Built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, Ninja 1.12.1. Qt `uic` is unused, so `AUTOUIC` is off. `AUTOMOC` is off; CMake runs `moc` through custom commands and compiles the generated files.
+Built with Qt 6.11.1, GCC 16.1.0, CMake 4.3.4, Ninja 1.12.1. Qt `uic` is unused, so `AUTOUIC` is off. `AUTOMOC` is off; CMake runs `moc` through custom commands and compiles the generated files. The bundled fonts are compiled into the executable through `qt/assets/fonts.qrc`; no runtime font deployment step is needed.
 
 Run `qt/build/bugshot_qt.exe` to capture the desktop. `--demo`, `--size WxH`, `--screenshot <path>`, `--no-tray`, `--view fit|<percent>`, `--pan X,Y`, `--library`, and `--theme terminal` support review runs.
 
@@ -98,7 +98,7 @@ qt/build/bugshot_mcp.exe --sessions-dir <directory>
 
 The installer is per-user: no elevation, `%LOCALAPPDATA%\Programs\Bugshot`, a Bugshot Start Menu folder, and an uninstall entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\BugshotQt`. The `.onInit` guard refuses install and uninstall while `bugshot_qt.exe` runs (silent exit 2). `uninstall.exe /S _?=$INSTDIR` propagates exit 2 and leaves `uninstall.exe` behind. On upgrade, a directory that already contains `bugshot_qt.exe` is replaced, so files removed from the package do not survive. A fresh install leaves unrelated files in a non-empty target directory alone. Session data under `%APPDATA%\DreamNight\Bugshot` survives install, upgrade, and uninstall.
 
-Release artifacts:
+Release artifacts below were built and verified before the DNDL 4.0 migration; the installer still ships the DNDL 3.0 interface. Rebuild and repackage before a 4.0 release.
 
 | Artifact | Bytes | SHA-256 |
 |---|---|---|
@@ -113,7 +113,7 @@ On one Windows 11 machine at 125% scaling: a clean silent install to a custom `/
 
 `ctest` runs one wrapper over four Qt Test executables with the offscreen platform plugin.
 
-- `BugshotTests`: geometry, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot and live probe, manifest tamper and path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, save from the main window, window enumeration and capture, asynchronous window-capture runner, DNDL token values, themes, font roles, focus ring, QSS, shortcuts, tray menu, close policy, restore, fallback, zoom/pan transform and clamp edges, 200% mark with undo/redo, session sorting with corrupt entries, library confirmation and cancellation, traversal and symlink rejection, and opening a selected session.
+- `BugshotTests`: geometry, viewport round trips, hit testing, undo/redo, opaque redaction, session round trip, UI Automation snapshot and live probe, manifest tamper and path escape rejection, bundle artifacts, real desktop capture, physical-pixel region cropping, save from the main window, window enumeration and capture, asynchronous window-capture runner, DNDL 4.0 token values, themes, bundled font roles, focus ring, QSS, shortcuts, tray menu, close policy, restore, fallback, zoom/pan transform and clamp edges, 200% mark with undo/redo, session sorting with corrupt entries, library confirmation and cancellation, traversal and symlink rejection, and opening a selected session.
 - `WindowCaptureTests`: window capture paths.
 - `CaptureResourceTests`: 6 warmup captures, then 80 measured iterations for the virtual desktop and region, and 80 for a native window; checks image size and `GetGuiResources` growth above 8 objects.
 - `McpStdioTests`: real subprocess exchanges, unknown tools, corrupt and tampered sessions, path escapes, and junctions.
@@ -136,7 +136,15 @@ The current run reports 50 QtTest entries, 0 failed, 0 skipped, and `ctest` 100%
 - Tray screenshots are not committed. Real mouse clicks on tray menu items were not automated; UI Automation invocation was exercised.
 - The single-instance local socket is per-user and unauthenticated.
 - No crash reporting or telemetry.
+- In the fixed layer, paper `--dndl-focus` against `--dndl-canvas` measures 2.95:1, just below the 3.0:1 focus indicator target. The interface does not place focusable controls directly on canvas; focusable controls sit on surface, surface-raised, or the header background, where tested pairs pass. The fixed-layer value is not edited here.
+- The interface is single-density; Qt scales it with the display. No compact touch density is defined.
 
 ## Fonts
 
-No font files are bundled. The QSS uses DNDL 3.0 four-role stacks and `QFontDatabase` picks the first installed family: Noto/Source Han/SimSun for display, Noto/Segoe UI/YaHei for sans, Oswald/Arial Narrow/Roboto Condensed for numerals, IBM Plex Mono/Consolas/Courier New for technical text. Missing families fall back to the platform default for that role.
+Three DNDL 4.0 font roles are resolved from token stacks in `ui/dndl_style.cpp`:
+
+- Display (Saira, then Noto Sans SC): `Saira-Regular`, `Saira-SemiBold`, `Saira-Bold`, and `Saira-ExtraBold` are bundled. They are static instances of the fixed-layer `saira-var.ttf` at weight 400/600/700/800, width 100, because the variable font's default instance is Thin. `narrowFont` maps to the display role; DNDL 4.0 defines no separate narrow role.
+- Sans (Noto Sans SC, PingFang SC, HarmonyOS Sans SC, Microsoft YaHei): resolved from installed system families, preferring Noto Sans SC. No Noto Sans SC file is bundled because the fixed layer ships it as WOFF2, which Qt does not load as a font file.
+- Mono (IBM Plex Mono, Cascadia Mono, Consolas, Liberation Mono): `IBMPlexMono-Regular.ttf` is bundled, converted from the fixed-layer `plex-mono.woff2` with its glyph set unchanged.
+
+The bundled files are registered once through `qt/assets/fonts.qrc` and `QFontDatabase::addApplicationFont`. Their SIL Open Font License texts ship beside them as `qt/assets/fonts/Saira-OFL.txt` and `qt/assets/fonts/IBMPlexMono-OFL.txt`. If a stack family is missing, resolution picks the next installed family; the final fallback is the platform default for that role.

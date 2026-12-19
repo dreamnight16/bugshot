@@ -15,43 +15,38 @@ namespace {
 void drawArrowHead(QPainter &painter, const QPointF &tip, const QPointF &from)
 {
     const qreal angle = std::atan2(tip.y() - from.y(), tip.x() - from.x());
-    const qreal size = 4.0;
+    const qreal size = 4.5;
     painter.drawLine(tip, tip - QPointF(std::cos(angle - 0.6) * size,
                                         std::sin(angle - 0.6) * size));
     painter.drawLine(tip, tip - QPointF(std::cos(angle + 0.6) * size,
                                         std::sin(angle + 0.6) * size));
 }
 
-// The tray and taskbar sit on dark Windows surfaces, so the app mark is a filled
-// ink tile with a cream capture glyph rather than a black outline on transparency.
+// Fixed-layer assets/mark.svg: a dark tile, one blue vertical bar, one light
+// horizontal bar and an outlined square, drawn on a 32-unit grid with square
+// corners. Axis-aligned fills keep it legible from 16 px in the tray upward.
 QPixmap applicationPixmap(int size)
 {
     QPixmap pixmap(size, size);
     pixmap.fill(Qt::transparent);
 
     QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.scale(size / 24.0, size / 24.0);
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.scale(size / 32.0, size / 32.0);
 
     painter.setPen(Qt::NoPen);
-    painter.setBrush(dndl::ink());
-    // Square by construction: DNDL forbids corner rounding, icons included.
-    painter.drawRect(QRectF(0.75, 0.75, 22.5, 22.5));
+    painter.setBrush(dndl::headerBg());
+    painter.drawRect(QRectF(0, 0, 32, 32));
 
-    QPen pen(dndl::onInk(), qMax(2.0, 36.0 / size), Qt::SolidLine,
-             Qt::RoundCap, Qt::RoundJoin);
-    painter.setPen(pen);
-    painter.setBrush(Qt::NoBrush);
-    painter.drawLine(QPointF(4, 8), QPointF(4, 4));
-    painter.drawLine(QPointF(4, 4), QPointF(8, 4));
-    painter.drawLine(QPointF(16, 4), QPointF(20, 4));
-    painter.drawLine(QPointF(20, 4), QPointF(20, 8));
-    painter.drawLine(QPointF(20, 16), QPointF(20, 20));
-    painter.drawLine(QPointF(20, 20), QPointF(16, 20));
-    painter.drawLine(QPointF(8, 20), QPointF(4, 20));
-    painter.drawLine(QPointF(4, 20), QPointF(4, 16));
-    if (size >= 24)
-        painter.drawRect(QRectF(8, 8, 8, 8));
+    painter.setBrush(dndl::headerBlue());
+    painter.drawRect(QRectF(6, 6, 5, 20));
+
+    painter.setBrush(dndl::headerInk());
+    painter.drawRect(QRectF(15, 6, 11, 5));
+    painter.drawRect(QRectF(15, 15, 11, 2));
+    painter.drawRect(QRectF(15, 24, 11, 2));
+    painter.drawRect(QRectF(15, 15, 2, 11));
+    painter.drawRect(QRectF(24, 15, 2, 11));
 
     return pixmap;
 }
@@ -68,7 +63,8 @@ QIcon toolIcon(const QString &name, const QColor &color)
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.scale(2.0, 2.0);
-    QPen pen(stroke, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    // DNDL 4.0 icon grammar: 1.75 px strokes with square caps and miter joins.
+    QPen pen(stroke, 1.75, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
     painter.setPen(pen);
     painter.setBrush(Qt::NoBrush);
 
@@ -77,7 +73,6 @@ QIcon toolIcon(const QString &name, const QColor &color)
         cursor << QPointF(5, 3) << QPointF(18, 12) << QPointF(12, 13)
                << QPointF(16, 20) << QPointF(12.5, 21.5) << QPointF(9, 15)
                << QPointF(5, 19);
-        painter.setBrush(stroke);
         painter.drawPolygon(cursor);
     } else if (name == QStringLiteral("arrow")) {
         painter.drawLine(QPointF(5, 19), QPointF(19, 5));
@@ -142,15 +137,19 @@ QIcon toolIcon(const QString &name, const QColor &color)
         painter.drawLine(QPointF(20, 13), QPointF(20, 20));
     } else if (name == QStringLiteral("undo") || name == QStringLiteral("redo")) {
         const bool redo = name == QStringLiteral("redo");
-        painter.save();
-        if (redo)
-            painter.translate(24, 0), painter.scale(-1, 1);
-        QPainterPath path(QPointF(5, 8));
-        path.arcTo(QRectF(5, 7, 13, 11), 160, -250);
+        const qreal sx = redo ? 5.0 : 19.0;
+        const qreal ex = redo ? 19.0 : 5.0;
+        const qreal c1 = redo ? 5.0 : 19.0;
+        const qreal c2 = redo ? 8.0 : 16.0;
+        const qreal mid = redo ? 12.0 : 12.0;
+        QPainterPath path(QPointF(sx, 19));
+        path.lineTo(sx, 12);
+        path.cubicTo(QPointF(c1, 8), QPointF(c2, 7), QPointF(mid, 7));
+        path.lineTo(ex, 7);
         painter.drawPath(path);
-        painter.drawLine(QPointF(5, 8), QPointF(5, 3));
-        painter.drawLine(QPointF(5, 8), QPointF(10, 8));
-        painter.restore();
+        const qreal tipX = redo ? 15.0 : 9.0;
+        painter.drawLine(QPointF(tipX, 3), QPointF(ex, 7));
+        painter.drawLine(QPointF(ex, 7), QPointF(tipX, 11));
     } else if (name == QStringLiteral("close")) {
         painter.drawLine(QPointF(5, 5), QPointF(19, 19));
         painter.drawLine(QPointF(19, 5), QPointF(5, 19));
